@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import threading
+import time
 from collections.abc import Callable
 from typing import Any
 
@@ -20,10 +21,12 @@ IR_COMMANDS: dict[str, str] = {
     "learn_off": "ir learn off", "learn_on": "ir learn on",
     "send_off": "ir send off", "send_on": "ir send on",
     "clear_off": "ir clear off", "clear_on": "ir clear on",
+    "status": "ir",
 }
 
 
 MAX_PENDING_CHARS = 4096
+REOPEN_EVERY_S = 2.0
 
 
 def _ir_event(line: str) -> dict | None:
@@ -58,6 +61,7 @@ class AuxPort:
         self._serial: Any = None
         self._lock = threading.Lock()
         self._pending = ""
+        self._last_retry = 0.0
 
     def open(self) -> bool:
         with self._lock:
@@ -78,7 +82,9 @@ class AuxPort:
     def read_events(self) -> list[dict]:
         """Infrared events the node has printed since the last call. Never blocks."""
         with self._lock:
-            if self._serial is None:
+            if self._serial is None and not self._retry_due():
+                return []
+            if not self._ensure_open():       # the cable was pulled: try again now and then
                 return []
             try:
                 waiting = int(getattr(self._serial, "in_waiting", 0) or 0)
@@ -91,6 +97,13 @@ class AuxPort:
         lines = text.split("\n")
         self._pending = lines[-1] if len(lines[-1]) <= MAX_PENDING_CHARS else ""
         return [event for event in (_ir_event(line) for line in lines[:-1]) if event is not None]
+
+    def _retry_due(self) -> bool:
+        now = time.monotonic()
+        if now - self._last_retry < REOPEN_EVERY_S:
+            return False
+        self._last_retry = now
+        return True
 
     def close(self) -> None:
         with self._lock:
