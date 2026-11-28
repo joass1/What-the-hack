@@ -11,6 +11,7 @@ import { createPond } from './pond.js';
 import { createBreath, isBreathClear } from './breath.js';
 import { createVerdict, createGauges } from './verdict.js';
 import { createDuel } from './duel.js';
+import { createRivals } from './rivals.js';
 import { createRoom, createLedger } from './ledger.js';
 import { createStatus } from './status.js';
 import { byId, setData, setText } from './dom.js';
@@ -41,16 +42,25 @@ const view = Object.freeze({
   verdict: createVerdict(),
   gauges: createGauges(),
   duel: createDuel({ onTimeoutChange: (s) => controls && controls.setPirTimeout(s) }),
+  rivals: createRivals(),
   room: createRoom(),
   ledger: createLedger(),
   status: createStatus(),
 });
 
+// The server's own record/label state wins over what this page last asked for.
+function serverControls(msg) {
+  return {
+    ...(msg.recording !== null ? { recording: msg.recording } : {}),
+    ...(msg.label !== undefined ? { label: msg.label } : {}),
+  };
+}
+
 function accept(raw) {
   const msg = normalizeMessage(raw);
   if (!msg) return;
   view.waterfall.push(msg.delta);
-  store.update(() => ({ msg, lastAt: performance.now(), stale: false }));
+  store.update(() => ({ msg, lastAt: performance.now(), stale: false, ...serverControls(msg) }));
 }
 
 const demo = createDemo({ onMessage: (raw) => { if (store.get().mode === 'demo') accept(raw); } });
@@ -124,13 +134,14 @@ function render() {
   view.verdict.render(m);
   view.gauges.render(m);
   view.duel.render(m);
+  view.rivals.render(m);
   view.room.render(m);
   view.ledger.render(m);
   view.status.render(s, m);
-  view.breath.render(m ? m.breath : null);
+  view.breath.render(m ? m.breath : null, m ? m.state : 'unknown');
   view.breath.draw();
   view.waterfall.draw();
-  const clear = m && isBreathClear(m.breath);
+  const clear = m && isBreathClear(m.breath, m.state);
   view.pond.set({ motion: m && m.motion !== null ? m.motion : 0, state: m ? m.state : 'unknown', bpm: clear ? m.breath.bpm : null });
 }
 

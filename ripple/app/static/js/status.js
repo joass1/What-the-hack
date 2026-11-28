@@ -2,7 +2,7 @@
 import { byId, setAttr, setData, setHidden, setScaleX, setText } from './dom.js';
 import { formatDuration, isNum } from './format.js';
 
-const SOURCE_NAMES = Object.freeze({ serial: 'serial (live board)', replay: 'replay (recording)', sim: 'sim' });
+const SOURCE_NAMES = Object.freeze({ serial: 'serial', replay: 'replay', sim: 'sim' });
 
 function linksText(links) {
   if (!links || links.length === 0) return 'none';
@@ -15,7 +15,7 @@ function linksText(links) {
 
 function calibText(calib) {
   if (!calib || !calib.state) return '—';
-  if (calib.state === 'needed') return 'needed: empty room not learned yet';
+  if (calib.state === 'needed') return 'not learned yet';
   if (calib.state === 'running') {
     const pct = isNum(calib.progress) ? Math.round(calib.progress * 100) : 0;
     return `learning the empty room… ${pct}%`;
@@ -26,6 +26,8 @@ function calibText(calib) {
 export function createStatus() {
   const els = Object.freeze({
     source: byId('status-source'),
+    fw: byId('status-fw'),
+    decides: byId('badge-decides'),
     links: byId('status-links'),
     calib: byId('calib'),
     calibText: byId('calib-text'),
@@ -43,6 +45,12 @@ export function createStatus() {
   const renderStrip = (m) => {
     const source = m && m.board ? m.board.source : null;
     setText(els.source, source ? SOURCE_NAMES[source] : '—');
+    const board = m ? m.board : null;
+    const fw = board && board.fw ? board.fw : '';
+    setHidden(els.fw, fw === '');
+    setText(els.fw, fw);
+    setHidden(els.decides, !board);
+    setText(els.decides, board && board.decides === 'chip' ? 'decided on the chip' : 'decided on the laptop');
     setText(els.links, linksText(m ? m.links : null));
     const calib = m ? m.calib : null;
     setData(els.calib, 'calib', calib && calib.state ? calib.state : 'needed');
@@ -56,8 +64,7 @@ export function createStatus() {
     setAttr(els.record, 'aria-pressed', ui.recording);
     setText(els.record, ui.recording ? 'Recording' : 'Record');
     els.chips.forEach((chip) => setAttr(chip, 'aria-pressed', (chip.dataset.label || null) === ui.label));
-    const label = ui.label ?? 'none';
-    setText(els.labelText, ui.recording ? label : `${label} (not recording)`);
+    setText(els.labelText, ui.label ?? 'none');
   };
 
   const renderBadges = (ui, m) => {

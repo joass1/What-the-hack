@@ -1,6 +1,8 @@
 // Room card (lights, air-con) and the energy ledger.
-import { byId, setData, setText } from './dom.js';
+import { byId, setData, setHidden, setText } from './dom.js';
 import { formatDuration, formatEnergy, formatEnergyText, isNum } from './format.js';
+
+const NBSP = '\u00a0';
 
 function createAppliance(id) {
   const root = byId(id);
@@ -11,13 +13,28 @@ function createAppliance(id) {
   };
 }
 
+function envText(env) {
+  const parts = [
+    isNum(env.temp_c) ? `${env.temp_c.toFixed(1)} °C` : null,
+    isNum(env.humidity) ? `${Math.round(env.humidity)} % RH` : null,
+    isNum(env.light) ? `light ${Math.round(env.light)}` : null,
+  ];
+  // Non-breaking spaces inside each reading so lines only break between readings.
+  return parts.filter(Boolean).map((p) => p.replace(/ /g, NBSP)).join(' · ');
+}
+
 export function createRoom() {
   const lights = createAppliance('room-lights');
   const aircon = createAppliance('room-aircon');
+  const envBox = byId('env');
+  const envLine = byId('env-line');
   const render = (m) => {
     const room = m ? m.room : null;
     lights(room ? room.lights : null);
     aircon(room ? room.aircon : null);
+    const env = m ? m.env : null;
+    setHidden(envBox, !env);
+    if (env) setText(envLine, envText(env));
   };
   return Object.freeze({ render });
 }

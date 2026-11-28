@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Ripple Presence Survey</title>
   <meta name="description" content="Ripple: a S$6 Wi-Fi board as a presence sensor that never loses a still person.">
+  <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
 </head>
 <body data-state="unknown" data-mode="connecting" data-stale="false">
@@ -97,7 +98,7 @@
               </div>
             </div>
             <p class="duel-verdict"><span id="pir-onoff" class="onoff">&mdash;</span></p>
-            <p id="pir-note" class="duel-note">Switches off after <span id="pir-timeout" class="num">&mdash;</span> without movement.</p>
+            <p id="pir-note" class="duel-note">Off after <span id="pir-timeout" class="num">&mdash;</span> without movement.</p>
             <p class="stamp" id="pir-stamp" aria-hidden="true">Switched off on a person</p>
             <label class="pir-select">Timeout
               <select id="pir-timeout-select" aria-label="Motion sensor timeout">
@@ -116,6 +117,31 @@
             <p class="duel-verdict"><span id="ripple-onoff" class="onoff">&mdash;</span></p>
             <p id="ripple-note" class="duel-note">Waiting for a reading.</p>
           </article>
+        </div>
+        <div class="rivals">
+          <div class="rivals-left">
+            <p class="rivals-title">Sensors that need you to <strong>do</strong> something</p>
+            <ul class="lamps">
+            <li class="lamp" id="lamp-motion" data-on="false" data-hit="false">
+              <span class="lamp-dot" aria-hidden="true"></span><span class="lamp-name">Motion</span>
+              <span class="visually-hidden" data-role="state">no reading</span>
+            </li>
+            <li class="lamp lamp-kit" id="lamp-sound" data-on="false" data-hit="false" hidden>
+              <span class="lamp-dot" aria-hidden="true"></span><span class="lamp-name">Sound</span>
+              <span class="visually-hidden" data-role="state">no reading</span>
+            </li>
+            <li class="lamp lamp-kit" id="lamp-shake" data-on="false" data-hit="false" hidden>
+              <span class="lamp-dot" aria-hidden="true"></span><span class="lamp-name">Shake</span>
+              <span class="visually-hidden" data-role="state">no reading</span>
+            </li>
+            <li class="lamp lamp-kit" id="lamp-near" data-on="false" data-hit="false" hidden>
+              <span class="lamp-dot" aria-hidden="true"></span><span class="lamp-name">Near</span>
+              <span class="visually-hidden" data-role="state">no reading</span>
+            </li>
+            </ul>
+            <p class="rivals-note">Motion lamp: simulated from radio motion.</p>
+          </div>
+          <p class="punchline">Ripple only needs you to exist.</p>
         </div>
       </section>
 
@@ -151,6 +177,10 @@
               <span class="appliance-state" data-role="state">&mdash;</span>
             </li>
           </ul>
+          <div class="env" id="env" hidden>
+            <p id="env-line" class="env-line num">&mdash;</p>
+            <p class="env-caption">measured in the model room</p>
+          </div>
         </section>
 
         <section class="ledger" aria-labelledby="ledger-title">
@@ -173,7 +203,9 @@
   </main>
 
   <footer class="status-strip">
-    <p class="strip-item"><span class="strip-label">Source</span> <span id="status-source" class="num strip-value">&mdash;</span></p>
+    <p class="strip-item"><span class="strip-label">Source</span> <span id="status-source" class="num strip-value">&mdash;</span>
+      <span id="status-fw" class="num strip-fw" hidden></span>
+      <span id="badge-decides" class="decides" hidden></span></p>
     <p class="strip-item strip-links"><span class="strip-label">Links</span> <span id="status-links" class="num strip-value">none</span></p>
     <div class="strip-item strip-calib" id="calib" data-calib="needed">
       <span class="strip-label">Baseline</span>

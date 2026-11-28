@@ -5,6 +5,9 @@ import { isNum } from './format.js';
 const STATES = Object.freeze(['empty', 'still', 'moving', 'unknown']);
 const SOURCES = Object.freeze(['serial', 'replay', 'sim']);
 const CALIB_STATES = Object.freeze(['needed', 'running', 'done']);
+const DECIDERS = Object.freeze(['chip', 'laptop']);
+const RIVAL_NAMES = Object.freeze(['sound', 'shake', 'near']);
+const LABELS = Object.freeze(['empty', 'still', 'moving']);
 const MAX_WAVE = 300;
 const MAX_SUBCARRIERS = 128;
 const MAX_LINKS = 8;
@@ -30,6 +33,7 @@ function normBoard(raw) {
     port: str(b.port, 32),
     fw: str(b.fw, 32),
     source: pick(b.source, SOURCES),
+    decides: pick(b.decides, DECIDERS),
   });
 }
 
@@ -73,6 +77,22 @@ function normLedger(raw) {
   return Object.freeze(Object.fromEntries(keys.map((k) => [k, num(l[k])])));
 }
 
+// Kit sensors on the model room. Unknown names are dropped; duplicates keep the first.
+function normRivals(raw) {
+  if (!Array.isArray(raw)) return Object.freeze([]);
+  const valid = raw.map(obj).filter((r) => r && RIVAL_NAMES.includes(r.name));
+  const unique = valid.filter((r, i) => valid.findIndex((o) => o.name === r.name) === i);
+  return Object.freeze(unique.map((r) => Object.freeze({ name: r.name, on: r.on === true, hit: r.hit === true })));
+}
+
+function normEnv(raw) {
+  const e = obj(raw);
+  if (!e) return null;
+  const env = { temp_c: num(e.temp_c), humidity: num(e.humidity), light: num(e.light) };
+  const any = Object.values(env).some((v) => v !== null);
+  return any ? Object.freeze(env) : null;
+}
+
 function normCalib(raw) {
   const c = obj(raw);
   if (!c) return null;
@@ -98,6 +118,11 @@ export function normalizeMessage(raw) {
     room: normRoom(m.room),
     ledger: normLedger(m.ledger),
     calib: normCalib(m.calib),
+    rivals: normRivals(m.rivals),
+    env: normEnv(m.env),
+    // undefined = the server did not say; null = no label
+    label: 'label' in m ? (pick(m.label, LABELS)) : undefined,
+    recording: bool(m.recording),
     msg: str(m.msg, MAX_MSG_CHARS),
   });
 }

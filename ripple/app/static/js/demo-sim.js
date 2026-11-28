@@ -4,6 +4,7 @@ import { phaseAt, lineFor, SETTLE_FOR_BREATH_S } from './demo-story.js';
 import {
   BREATH_BPM, makeFrame, breathSample, motionValue, presenceValue, noise,
 } from './demo-signal.js';
+import { initialRivals, initialEnv, stepRivals, rivalsOut, stepEnv, envOut } from './demo-room.js';
 
 export const DEMO_PIR_TIMEOUT_S = 20;
 const RELEASE_S = 3;
@@ -34,6 +35,10 @@ export function initialSim() {
     pir: Object.freeze({ timeout_s: DEMO_PIR_TIMEOUT_S, remaining_s: 0, wrong: false }),
     ledger: ZERO_LEDGER,
     calib: Object.freeze({ state: 'done', startedAt: null, doneAt: 0 }),
+    rivals: initialRivals(),
+    env: initialEnv(),
+    recording: false,
+    label: null,
   });
 }
 
@@ -110,12 +115,22 @@ export function stepSim(sim, dt) {
     roomOn,
     ledger,
     calib: stepCalib(sim.calib, clock),
+    rivals: stepRivals(sim.rivals, { moving: motion > MOTION_SEEN, timeoutS: sim.pir.timeout_s, clock, dt }),
+    env: stepEnv(sim.env, roomOn, dt),
     phase,
   });
 }
 
 export function startCalibration(sim) {
   return Object.freeze({ ...sim, calib: Object.freeze({ state: 'running', startedAt: sim.clock, doneAt: null }) });
+}
+
+export function setRecording(sim, on) {
+  return Object.freeze({ ...sim, recording: on });
+}
+
+export function setLabel(sim, label) {
+  return Object.freeze({ ...sim, label });
 }
 
 export function resetLedger(sim) {
@@ -144,7 +159,7 @@ export function toMessage(sim) {
   const calib = calibOut(sim.calib, sim.clock);
   return {
     t: Date.now() / 1000,
-    board: { connected: true, port: 'none', fw: 'ripple-0.2', source: 'sim' },
+    board: { connected: true, port: 'none', fw: 'ripple-0.2', source: 'sim', decides: 'chip' },
     links: [{ id: 'sim1', hz: 98 + noise(1.2), rssi: Math.round(-41 + noise(1.5)), quality: 0.97 }],
     state: sim.state,
     since_s: sim.clock - Math.max(0, sim.stateSince),
@@ -158,6 +173,10 @@ export function toMessage(sim) {
     room: { lights: sim.roomOn, aircon: sim.roomOn },
     ledger: { ...sim.ledger, assumed_load_w: LOAD_W },
     calib,
+    rivals: rivalsOut(sim.rivals, sim.clock),
+    env: envOut(sim.env, sim.clock),
+    recording: sim.recording,
+    label: sim.label,
     msg: lineFor({
       phase: sim.phase, roomOn: sim.roomOn, breathClear, pirWrong: sim.pir.wrong, calibrating: calib.state === 'running',
     }),

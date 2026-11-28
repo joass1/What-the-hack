@@ -48,7 +48,10 @@ function drawWave(ctx, area, wave, color, lineWidth) {
   ctx.stroke();
 }
 
-export function isBreathClear(breath) {
+// A rate is only shown when the signal is good and Ripple thinks someone is here:
+// an "empty" verdict next to a breathing rate would contradict itself.
+export function isBreathClear(breath, state) {
+  if (state === 'empty') return false;
   return Boolean(breath) && isNum(breath.bpm) && isNum(breath.quality) && breath.quality >= QUALITY_FLOOR;
 }
 
@@ -84,8 +87,8 @@ export function createBreath() {
     drawWave(ctx, area, lastWave ?? [], lastClear ? colors.ink : colors.inert, lastClear ? 2.2 : 1.4);
   };
 
-  const render = (breath) => {
-    const clear = isBreathClear(breath);
+  const render = (breath, state) => {
+    const clear = isBreathClear(breath, state);
     setData(root, 'clear', clear);
     setText(els.bpm, clear ? breath.bpm.toFixed(1) : '—');
     setText(els.unit, clear ? 'breaths per minute' : 'no clear breathing signal');

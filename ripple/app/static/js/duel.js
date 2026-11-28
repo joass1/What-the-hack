@@ -21,7 +21,7 @@ function formatTimeout(s) {
 
 function rippleLine(m, on) {
   if (!m || on === null) return 'Waiting for a reading.';
-  if (m.state === 'still') return 'Holding the room: a still person is breathing here.';
+  if (m.state === 'still') return 'Holding the room: a still person is here.';
   if (m.state === 'moving') return 'Holding the room: someone is moving.';
   if (m.state === 'empty') return on ? 'Last ripple faded. Releasing in seconds.' : 'Released. Nobody is here.';
   return 'Not sure yet. Keeping things as they are.';

@@ -1,6 +1,8 @@
 // Demo mode: a built-in simulator that emits contract-shaped messages at 10 Hz
 // and answers the same REST calls as the real server.
-import { initialSim, stepSim, toMessage, startCalibration, resetLedger, setPirTimeout } from './demo-sim.js';
+import {
+  initialSim, stepSim, toMessage, startCalibration, resetLedger, setPirTimeout, setRecording, setLabel,
+} from './demo-sim.js';
 import { isNum } from './format.js';
 
 const TICK_MS = 100;
@@ -45,8 +47,16 @@ export function createDemo({ onMessage }) {
       sim = setPirTimeout(sim, t);
       return ok();
     },
-    '/api/record': (body) => (typeof (body && body.on) === 'boolean' ? ok() : fail('on must be true or false')),
-    '/api/label': (body) => (body && LABELS.includes(body.label) ? ok() : fail('unknown label')),
+    '/api/record': (body) => {
+      if (typeof (body && body.on) !== 'boolean') return fail('on must be true or false');
+      sim = setRecording(sim, body.on);
+      return ok();
+    },
+    '/api/label': (body) => {
+      if (!body || !LABELS.includes(body.label)) return fail('unknown label');
+      sim = setLabel(sim, body.label);
+      return ok();
+    },
   };
 
   const handle = (path, body) => {
