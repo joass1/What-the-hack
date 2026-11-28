@@ -15,7 +15,9 @@ Rules for every speaker:
 
 ---
 
-## 1. Booth run-sheet (7 minutes, about 2 minutes of talk)
+## 1. Booth run-sheet, round 1 (7 minutes: 5 of talk and demo, then 2 of questions)
+
+The organisers give each booth 5 minutes for the talk and demo, then 2 minutes for questions. This run-sheet ends at 3:50, which leaves about a minute for the judge to try it with a hand, a bag or a second person before the questions start at 5:00.
 
 Two roles. The **Pitcher** talks. The **Operator** runs the boards and the laptop and says only the lines marked for them. Decide tonight who is who.
 
@@ -45,7 +47,9 @@ If the breathing demo is not working: leave out the 2:10 row and say "We also dr
 
 ---
 
-## 2. Finals talk (5 minutes, 2 minutes of questions)
+## 2. Stage talk (written for 5 minutes; the finals give 10 minutes and 5 of questions)
+
+The organisers' Saturday message says each finalist gets **10 minutes to present and 5 for questions**, not the 5 + 2 the opening slides said. This talk still needs stretching to 10 minutes. Keep the 8 beats and add a longer live run in beat 4 (still person, step out, knob hand-over to the motion sensor, infrared OFF to a real device) and the full results table in beat 6. It also works as a stand-alone 5-minute booth talk if the judge does not want to take part.
 
 About 570 words, which is about 4 minutes 20 seconds at a calm pace and leaves room for the live run. Beats are numbered. The word count is for the spoken text only. Aim for about 60 seconds of live demo inside beat 4.
 
