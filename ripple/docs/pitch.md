@@ -129,6 +129,15 @@ No, not fully. The motion lamp is our model of a motion sensor with a timeout, a
 **12. How real are the energy numbers?**
 The ledger multiplies the minutes the room is released by a room load that we assumed. It is not measured on a real air-conditioner. The only energy fact we stand behind is the time: `[MEASURE: hours the hacking room was cooled while empty, from the log]`, and the load we assumed is `[MEASURE: the watts used in the ledger and where we got that figure]`.
 
+**13. Does it switch off a real air-conditioner, or only the model?**
+Both, if the air-con has a remote. A board with the kit's infrared receiver and LED learns the remote's OFF and ON buttons once, then replays them when the room is released or taken back. We checked the hardware ourselves: the receiver hears every test flash from our LED. `[MEASURE: name the appliance we switched, and from how far]`. Range with the kit's bare LED is about a metre, in line of sight.
+
+**14. Could Ripple switch off someone else's devices?**
+No, by design. The infrared side only replays buttons the owner taught it, and it never tries other brands' codes. The Wi-Fi side lists smart devices it finds but only switches ones the owner ticks, and automatic switching is off until the owner arms it. On campus Wi-Fi it found nothing, because guest networks hide devices from each other.
+
+**15. Can it tell which air-conditioner is in the room?**
+Not by itself. An air-conditioner never sends anything; it only listens. Ripple hears its remote when someone uses it, and that is how it learns.
+
 ---
 
 ## 5. Numbers we may quote

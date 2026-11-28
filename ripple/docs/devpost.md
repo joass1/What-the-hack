@@ -14,7 +14,9 @@ Wi-Fi fills a room like water fills a pond. A person, even a still one, makes ri
 
 Ripple uses the ESP32-S3's own Wi-Fi radio as the presence sensor. The chip measures about 56 radio sub-carriers about 100 times a second (channel state information). Three boards run one sketch. A beacon sends packets. A sensor board listens and decides empty, still or moving on the chip, with no cloud and no laptop. A model-room board obeys the verdict with a servo air-con louvre, a servo needle gauge, edge-lit acrylic, a relay, a buzzer and a timeout knob.
 
-Beside the model sit four lamps for sensors that need you to do something: a simulated motion sensor and three real kit sensors (microphone, shock, infrared). When a visitor stands still and quiet, they go dark one by one. The Ripple lamp stays on. The sensor board sits in a sealed plywood box with no lens and no opening.
+Beside the model sit four lamps for sensors that need you to do something: a simulated motion sensor and three real kit sensors (microphone, shock, infrared proximity). When a visitor stands still and quiet, they go dark one by one. The Ripple lamp stays on. The sensor board sits in a sealed plywood box with no lens and no opening.
+
+Ripple can also switch real appliances. A board with the kit's infrared receiver and infrared LED learns the OFF and ON buttons of any remote: you point the remote at it once. When the room is released it replays OFF, and when someone comes back it replays ON. This works with almost any air-conditioner, fan or TV, because nearly all of them use infrared remotes. The laptop app can also find WiZ and Yeelight bulbs and Daikin Wi-Fi air-conditioners on the local network and switch the ones the owner ticks. Ripple never switches anything it was not taught or ticked, because on a shared network or in a shared building other people's devices are in reach too.
 
 ## How we built it
 
@@ -28,7 +30,7 @@ Results from our tests:
 
 ## Challenges
 
-Open-source Wi-Fi motion sensing on the ESP32 already exists (ESPectre, esp-csi), and it loses a person who sits still. Breathing detection is fragile when others move nearby, so our hold does not rely on breathing alone. Moving a board or a chair changes what "empty" looks like, so the room must be taught again, which takes 10 seconds. Servos and a relay on one USB port restarted the room board, so the servos need their own power.
+Open-source Wi-Fi motion sensing on the ESP32 already exists (ESPectre, esp-csi), and it loses a person who sits still. Breathing detection is fragile when others move nearby, so our hold does not rely on breathing alone. Moving a board or a chair changes what "empty" looks like, so the room must be taught again, which takes 10 seconds. The board software we were given (Arduino-ESP32 4.0.0) was released eight days before the event, so no servo or infrared library worked with it: we drove the servos and the 38 kHz infrared carrier directly from the chip's own timers. The chip also gives no channel state information for packets sent at the default slow rate, so the beacon has to send at an 802.11n rate.
 
 ## Accomplishments that we're proud of
 
@@ -44,4 +46,4 @@ Measure first: hours our hacking room was cooled while empty (`[MEASURE: hours c
 
 ## Built with
 
-ESP32-S3, Arduino-ESP32 core 4.0.0, arduino-cli, C++, Python, micro servos, relay, buzzer, RGB LEDs, DHT11, light sensor, kit microphone, shock and infrared sensors, laser-cut plywood and acrylic.
+ESP32-S3, Arduino-ESP32 core 4.0.0, arduino-cli, C++, Python, FastAPI, micro servos, relay, buzzer, RGB LEDs, DHT11, light sensor, kit microphone, shock and infrared proximity sensors, infrared receiver and infrared LED, laser-cut plywood and acrylic.
