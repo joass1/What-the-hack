@@ -49,6 +49,7 @@ void cancelLearn();
 bool learning();
 Event poll();          // call every loop(); returns each event once
 bool send(Slot slot);  // replays the stored code once; blocks until sent; false if nothing stored
+bool testFlash();      // ten plain 20 ms bursts for the phone-camera check (not a remote code)
 bool has(Slot slot);
 uint16_t length(Slot slot);  // number of stored durations (0 if none)
 void clear(Slot slot);

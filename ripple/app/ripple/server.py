@@ -81,7 +81,7 @@ class EnableBody(BaseModel):
 
 
 class IrBody(BaseModel):
-    action: Literal["learn_off", "learn_on", "send_off", "send_on", "clear_off", "clear_on", "status"]
+    action: Literal["learn_off", "learn_on", "send_off", "send_on", "clear_off", "clear_on", "status", "flash"]
 
 
 class Recorder:

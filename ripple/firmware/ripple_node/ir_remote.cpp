@@ -323,6 +323,24 @@ bool send(Slot slot) {
   return ok;
 }
 
+bool testFlash() {
+  // Ten 20 ms bursts of plain 38 kHz light, 60 ms apart: easy to see through a
+  // phone camera, and not a valid frame of any remote-control protocol.
+  constexpr uint16_t kBurstUs = 20000;
+  constexpr uint16_t kGapUs = 60000;
+  constexpr uint16_t kBursts = 10;
+  uint16_t pattern[2 * kBursts - 1];
+  for (uint16_t i = 0; i < 2 * kBursts - 1; i++) pattern[i] = (i % 2 == 0) ? kBurstUs : kGapUs;
+  if (!gTxReady) return false;
+  const size_t symbols = buildSymbols(pattern, 2 * kBursts - 1);
+  if (symbols == 0) return false;
+  gMuted = true;
+  resetCapture();
+  const bool ok = rmtWrite(kTxPin, gTx, symbols, kSendTimeoutMs);
+  gMuteUntilMs = millis() + kRxMuteAfterSendMs;
+  return ok;
+}
+
 bool has(Slot slot) { return validSlot(slot) && gLens[slotIndex(slot)] > 0; }
 
 uint16_t length(Slot slot) { return validSlot(slot) ? gLens[slotIndex(slot)] : 0; }

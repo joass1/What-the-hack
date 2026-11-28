@@ -580,10 +580,15 @@ static void irSend(irremote::Slot slot, const char *why) {
                 ok ? "sent" : "send_failed", irSlotName(slot), why);
 }
 
-// "ir", "ir learn off|on", "ir send off|on", "ir clear off|on", "ir auto 0|1".
+// "ir", "ir flash", "ir learn off|on", "ir send off|on", "ir clear off|on", "ir auto 0|1".
 static bool irCommand(const char *line) {
   char verb[8] = {}, arg[4] = {};
   if (strcmp(line, "ir") == 0) { printIrStatus(); return true; }
+  if (strcmp(line, "ir flash") == 0) {
+    const bool ok = irremote::testFlash();
+    Serial.printf("{\"ev\":\"ir\",\"what\":\"%s\"}\n", ok ? "flashed" : "flash_failed");
+    return true;
+  }
   if (sscanf(line, "ir %7s %3s", verb, arg) != 2) return false;
   if (strcmp(verb, "auto") == 0) { gIrAuto = atoi(arg) != 0; printIrStatus(); return true; }
   if (strcmp(arg, "off") != 0 && strcmp(arg, "on") != 0) return false;

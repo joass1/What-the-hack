@@ -21,7 +21,7 @@ IR_COMMANDS: dict[str, str] = {
     "learn_off": "ir learn off", "learn_on": "ir learn on",
     "send_off": "ir send off", "send_on": "ir send on",
     "clear_off": "ir clear off", "clear_on": "ir clear on",
-    "status": "ir",
+    "status": "ir", "flash": "ir flash",
 }
 
 
