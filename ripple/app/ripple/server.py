@@ -3,8 +3,13 @@
     python -m ripple.server --port COM4          real board
     python -m ripple.server --replay file.rpl    saved session
     python -m ripple.server --sim                simulator (labelled as such)
+    ... --aux COM5                               also drive the infrared node
 
 Then open http://localhost:8000
+
+Smart devices: POST /api/devices/scan, then /api/devices/enroll the ones that
+are yours, /api/devices/test one, and /api/devices/enable to let the room drive
+them. Nothing is switched before that, and never a device that is not enrolled.
 """
 from __future__ import annotations
 
@@ -24,7 +29,11 @@ from fastapi import FastAPI, WebSocket, WebSocketDisconnect
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 
+from .aux_port import IR_COMMANDS, AuxPort
+from .detector import UNKNOWN
 from .engine import Engine
+from .smart import Registry
+from .smart_protocols import DEVICE_ID_RE
 from .sources import ReplaySource, SerialSource, SimSource, Source
 
 log = logging.getLogger("ripple.server")
@@ -36,6 +45,7 @@ BPM_RELAY_QUALITY = 0.55        # only a clear breathing signal is passed on
 MAX_LINES_PER_TICK = 2000
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 RECORDINGS_DIR = Path(__file__).resolve().parent.parent.parent / "recordings"
+SCAN_TIMEOUT_S = 2.0
 
 
 class PirBody(BaseModel):
@@ -54,6 +64,24 @@ class RecordBody(BaseModel):
 
 class LabelBody(BaseModel):
     label: Literal["empty", "still", "moving"] | None = None
+
+
+class EnrollBody(BaseModel):
+    id: str = Field(min_length=5, max_length=40, pattern=DEVICE_ID_RE.pattern)
+    enrolled: bool
+
+
+class DeviceTestBody(BaseModel):
+    id: str = Field(min_length=5, max_length=40, pattern=DEVICE_ID_RE.pattern)
+    on: bool
+
+
+class EnableBody(BaseModel):
+    on: bool
+
+
+class IrBody(BaseModel):
+    action: Literal["learn_off", "learn_on", "send_off", "send_on", "clear_off", "clear_on"]
 
 
 class Recorder:
@@ -101,8 +129,25 @@ def _ok(data=None) -> dict:
     return {"success": True, "data": data, "error": None}
 
 
-def create_app(engine: Engine, source: Source, recorder: Recorder) -> FastAPI:
+def _fail(error: str, data=None) -> dict:
+    return {"success": False, "data": data, "error": error}
+
+
+def with_devices(snapshot: dict, registry: Registry) -> dict:
+    """Let the room drive enrolled devices, and add the device list to the dashboard message."""
+    try:
+        if snapshot.get("state") != UNKNOWN:
+            registry.apply(bool(snapshot["room"]["lights"]))
+        return {**snapshot, "devices": registry.devices(), "devices_enabled": registry.enabled}
+    except Exception:                   # smart devices must never freeze the screen
+        log.exception("smart-device step failed")
+        return snapshot
+
+
+def create_app(engine: Engine, source: Source, recorder: Recorder,
+               registry: Registry | None = None, aux: AuxPort | None = None) -> FastAPI:
     clients: set[WebSocket] = set()
+    registry = registry if registry is not None else Registry()
 
     def drain() -> None:
         for _ in range(MAX_LINES_PER_TICK):
@@ -130,6 +175,7 @@ def create_app(engine: Engine, source: Source, recorder: Recorder) -> FastAPI:
                 if time.monotonic() - last_bpm_at >= BPM_RELAY_S:
                     last_bpm_at = time.monotonic()
                     source.send(f"bpm {breath_to_relay(snapshot)}")
+                snapshot = with_devices(snapshot, registry)
                 await broadcast(json.dumps(snapshot))
             except Exception:           # one bad line must never freeze the screen
                 log.exception("pump step failed")
@@ -137,11 +183,16 @@ def create_app(engine: Engine, source: Source, recorder: Recorder) -> FastAPI:
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
         source.start()
+        if aux is not None:
+            aux.open()
         task = asyncio.create_task(pump())
         yield
         task.cancel()
         source.stop()
         recorder.stop()
+        registry.close()
+        if aux is not None:
+            aux.close()
 
     app = FastAPI(title="Ripple", lifespan=lifespan)
 
@@ -197,6 +248,41 @@ def create_app(engine: Engine, source: Source, recorder: Recorder) -> FastAPI:
         recorder.mark(f"label\t{body.label or 'none'}")
         return _ok({"label": body.label})
 
+    @app.post("/api/devices/scan")
+    async def devices_scan() -> dict:
+        await asyncio.to_thread(registry.scan, SCAN_TIMEOUT_S)
+        return _ok(registry.devices())
+
+    @app.post("/api/devices/enroll")
+    async def devices_enroll(body: EnrollBody) -> dict:
+        if not registry.enroll(body.id, body.enrolled):
+            return _fail("unknown device id (scan first) or devices.json could not be saved",
+                         {"id": body.id})
+        return _ok({"id": body.id, "enrolled": registry.is_enrolled(body.id)})
+
+    @app.post("/api/devices/test")
+    async def devices_test(body: DeviceTestBody) -> dict:
+        data = {"id": body.id, "on": body.on}
+        if not registry.is_enrolled(body.id):
+            return _fail("device is not enrolled; only enrolled devices are ever switched", data)
+        if not await asyncio.to_thread(registry.set_power, body.id, body.on):
+            return _fail("device did not confirm the command (offline, or LAN control off?)", data)
+        return _ok(data)
+
+    @app.post("/api/devices/enable")
+    async def devices_enable(body: EnableBody) -> dict:
+        registry.set_enabled(body.on)
+        return _ok({"enabled": registry.enabled})
+
+    @app.post("/api/ir")
+    async def ir(body: IrBody) -> dict:
+        line = IR_COMMANDS[body.action]
+        if aux is None:
+            return _fail("no infrared node: start the server with --aux COMx", {"line": line})
+        if not await asyncio.to_thread(aux.send, line):
+            return _fail(f"could not write to {aux.port}", {"line": line})
+        return _ok({"line": line})
+
     if STATIC_DIR.is_dir():
         app.mount("/", StaticFiles(directory=STATIC_DIR, html=True), name="static")
     return app
@@ -217,12 +303,16 @@ def main() -> None:
     parser.add_argument("--speed", type=float, default=1.0, help="replay speed")
     parser.add_argument("--sim", action="store_true", help="use the built-in simulator")
     parser.add_argument("--http", type=int, default=8000, help="web port")
+    parser.add_argument("--aux", default=None, help="serial port of the infrared node, e.g. COM5")
     args = parser.parse_args()
+    if args.aux and not (args.sim or args.replay) and args.aux.upper() == args.port.upper():
+        parser.error("--aux must be a different port from --port")
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(message)s")
     source = _build_source(args)
     engine = Engine(source_name=source.name_for_ui, port="" if (args.sim or args.replay) else args.port)
-    app = create_app(engine, source, Recorder(RECORDINGS_DIR))
+    aux = AuxPort(args.aux) if args.aux else None
+    app = create_app(engine, source, Recorder(RECORDINGS_DIR), Registry(), aux)
     uvicorn.run(app, host="127.0.0.1", port=args.http, log_level="warning")
 
 
