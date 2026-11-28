@@ -1,6 +1,8 @@
 # What The Hack 2026: Notes
 
-Last updated: 27 Nov 2026 (late night, after the research run)
+Last updated: 28 Nov 2026, 1:10pm
+
+**Project chosen (28 Nov): "Chameleon with eyes".** The plan is in `Build plan.md`. This folder is now the team's git repo (`github.com/joass1/What-the-hack`, public).
 
 **Read `Research - what we can build and the judges.md` before picking or planning the idea.** It covers what the board and kit can really do, the time budget, the judges, Singapore problem data, and the Saturday test order.
 
