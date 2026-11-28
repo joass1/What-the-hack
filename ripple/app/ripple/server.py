@@ -42,6 +42,12 @@ class PirBody(BaseModel):
     timeout_s: float = Field(ge=2, le=3600)
 
 
+class BoardBody(BaseModel):
+    """One command line for the board, such as 'set mf 2.0' or 'log on'."""
+
+    line: str = Field(min_length=1, max_length=60, pattern=r"^[ -~]+$")
+
+
 class RecordBody(BaseModel):
     on: bool
 
@@ -167,6 +173,13 @@ def create_app(engine: Engine, source: Source, recorder: Recorder) -> FastAPI:
         engine.set_pir_timeout(body.timeout_s)
         source.send(f"pir {int(body.timeout_s)}")
         return _ok({"timeout_s": body.timeout_s})
+
+    @app.post("/api/board")
+    async def board(body: BoardBody) -> dict:
+        sent = source.send(body.line)
+        recorder.mark(f"board\t{body.line}")
+        return {"success": sent, "data": {"line": body.line},
+                "error": None if sent else "no board on this source"}
 
     @app.post("/api/record")
     async def record(body: RecordBody) -> dict:
