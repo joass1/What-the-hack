@@ -14,6 +14,7 @@ import { createDuel } from './duel.js';
 import { createRivals } from './rivals.js';
 import { createRoom, createLedger } from './ledger.js';
 import { createStatus } from './status.js';
+import { createAppliances } from './appliances.js';
 import { byId, setData, setText } from './dom.js';
 
 const FALLBACK_MS = 2000;
@@ -46,6 +47,7 @@ const view = Object.freeze({
   room: createRoom(),
   ledger: createLedger(),
   status: createStatus(),
+  appliances: createAppliances({ send: (path, body) => send(path, body), notify: (t, k) => notify(t, k) }),
 });
 
 // The server's own record/label state wins over what this page last asked for.
@@ -138,6 +140,7 @@ function render() {
   view.room.render(m);
   view.ledger.render(m);
   view.status.render(s, m);
+  view.appliances.render(m);
   view.breath.render(m ? m.breath : null, m ? m.state : 'unknown');
   view.breath.draw();
   view.waterfall.draw();
@@ -159,7 +162,7 @@ function checkStale() {
 
 function boot() {
   store.subscribe(scheduleRender);
-  controls = createControls({ store, send, toggleDemo, notify });
+  controls = createControls({ store, send, toggleDemo, notify, panel: view.appliances });
   controls.bind();
   createSocket({
     url: socketUrl(window.location),

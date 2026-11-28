@@ -1,0 +1,90 @@
+/* Gauges, the waterfall "sea" and the instruments column. */
+
+/* gauges */
+.gauges { grid-area: gauges; display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-5); }
+.gauge {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: auto auto;
+  column-gap: var(--space-3);
+  align-items: baseline;
+}
+.gauge-label {
+  font-size: var(--text-sm);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-soft);
+}
+.gauge-value { justify-self: end; font-size: var(--text-lg); }
+.gauge-track {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 12px;
+  margin-top: var(--space-1);
+  margin-bottom: 18px;
+  border: var(--rule) solid var(--ink);
+  background: var(--paper-raised);
+  overflow: visible;
+}
+.gauge-fill {
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: scaleX(0);
+  background: var(--ink-soft);
+  transition: transform var(--dur-fast) linear;
+}
+.gauge[data-over="true"] .gauge-fill { background: var(--signal); }
+.gauge-threshold {
+  position: absolute;
+  left: 50%;
+  top: -6px;
+  bottom: -6px;
+  width: 2px;
+  background: var(--ink);
+}
+.gauge-threshold span {
+  position: absolute;
+  top: calc(100% + 1px);
+  left: 0;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--ink-soft);
+}
+
+/* sea (waterfall) */
+.sea {
+  grid-area: sea;
+  margin: 0;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  min-height: 0;
+}
+.sea-caption {
+  order: -1;
+  font-size: var(--text-md);
+  color: var(--ink-soft);
+  padding-right: calc(var(--pond-size) + var(--space-5));
+}
+.sea-title { color: var(--ink); font-weight: 700; }
+.sea-legend { display: inline-flex; align-items: center; gap: var(--space-2); margin-left: var(--space-2); font-size: var(--text-xs); }
+.legend-bar {
+  width: 86px;
+  height: 10px;
+  border: 1px solid var(--ink-line);
+  background: linear-gradient(90deg, var(--wf-neg), var(--wf-zero) 50%, var(--wf-pos));
+}
+.sea-box {
+  background: var(--wf-zero);
+  box-shadow: var(--shadow-sea), 0 0 0 var(--rule) var(--ink);
+}
+
+/* instruments column */
+.instruments {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  min-height: 0;
+}

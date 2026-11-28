@@ -1,0 +1,46 @@
+/* Screen-size and reduced-motion adjustments. Loaded last. */
+
+/* shorter screens: tighten the instruments */
+@media (max-height: 760px) {
+  .duel-side { padding: var(--space-2) var(--space-3); }
+  .room-sub, .env-caption { display: none; }
+  .instruments { gap: var(--space-2); }
+  :root { --text-num-lg: clamp(1.8rem, 0.4rem + 4vh, 2.6rem); --ring-size: clamp(76px, 12vh, 110px); }
+  .pond-caption { display: none; }
+  .footnote { line-height: 1.25; }
+  .duel-name { margin-bottom: var(--space-1); }
+}
+
+/* narrow screens: stack and allow scrolling */
+@media (max-width: 1100px) {
+  body { overflow: auto; height: auto; }
+  .chart { grid-template-columns: minmax(0, 1fr); padding-inline: var(--space-4); }
+  .survey { grid-template-columns: minmax(0, 1fr); grid-template-areas: "verdict" "pond" "gauges" "sea"; }
+  .pond { justify-self: center; margin: 0; }
+  .sea-caption { padding-right: 0; }
+  .sea-box { height: 300px; }
+  .breath-box { height: 120px; }
+  .duel-grid, .lower { grid-template-columns: minmax(0, 1fr); }
+  .duel-vs { justify-self: center; margin: calc(var(--space-2) * -1) 0; }
+  .masthead { flex-wrap: wrap; }
+  .brand-sub { display: none; }
+}
+
+@media (max-width: 1640px) {
+  .calib-track, .strip-fw { display: none; }
+}
+
+@media (max-width: 1400px) {
+  .status-strip .strip-label { display: none; }
+  .calib-track { display: none; }
+  .strip-label { letter-spacing: 0.06em; }
+  .quality-label { display: none; }
+  .quality-track { width: 60px; }
+  .breath-head { gap: var(--space-3); }
+  .appliance { grid-template-columns: 22px 1fr auto; padding: var(--space-1) var(--space-2); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+  .lamp[data-hit="true"] .lamp-dot::after { opacity: 1; transform: none; }
+}

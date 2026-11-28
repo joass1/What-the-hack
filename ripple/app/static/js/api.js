@@ -1,13 +1,13 @@
 // REST calls to the Python server. Always resolves to { success, error }.
 
-const REQUEST_TIMEOUT_MS = 4000;
+const REQUEST_TIMEOUT_MS = 15000;   // a device scan or test can take several seconds
 
 function readResult(data, status) {
   if (!data || typeof data.success !== 'boolean') {
-    return Object.freeze({ success: false, error: `Server answered ${status} without a result` });
+    return Object.freeze({ success: false, data: null, error: `Server answered ${status} without a result` });
   }
-  const error = data.success ? null : String(data.error ?? 'unknown error').slice(0, 160);
-  return Object.freeze({ success: data.success, error });
+  const error = data.success ? null : String(data.error ?? 'unknown error').slice(0, 200);
+  return Object.freeze({ success: data.success, data: data.data ?? null, error });
 }
 
 export async function postJson(path, body) {
@@ -24,7 +24,7 @@ export async function postJson(path, body) {
     return readResult(data, res.status);
   } catch (err) {
     const error = err && err.name === 'AbortError' ? 'Server did not answer in time' : 'Server unreachable';
-    return Object.freeze({ success: false, error });
+    return Object.freeze({ success: false, data: null, error });
   } finally {
     clearTimeout(timer);
   }

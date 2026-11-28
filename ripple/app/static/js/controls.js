@@ -5,7 +5,8 @@ import { byId } from './dom.js';
 const KEY_LABELS = Object.freeze({ e: 'empty', s: 'still', m: 'moving', 0: null });
 const TYPING_TAGS = Object.freeze(['INPUT', 'SELECT', 'TEXTAREA']);
 
-export function createControls({ store, send, toggleDemo, notify }) {
+// panel = { toggle, isOpen } for the Real appliances drawer (key A).
+export function createControls({ store, send, toggleDemo, notify, panel }) {
   const run = async (path, body, okText, failText) => {
     const result = await send(path, body);
     notify(result.success ? okText : `${failText}: ${result.error}`, result.success ? 'info' : 'error');
@@ -36,6 +37,8 @@ export function createControls({ store, send, toggleDemo, notify }) {
     if (ev.ctrlKey || ev.altKey || ev.metaKey || ev.repeat) return;
     if (ev.target && TYPING_TAGS.includes(ev.target.tagName)) return;
     const key = ev.key.toLowerCase();
+    if (key === 'a') { ev.preventDefault(); panel.toggle(); return; }
+    if (panel.isOpen()) return;   // no room shortcuts while the drawer is open
     const actions = { c: calibrate, r: reset, d: toggleDemo };
     if (actions[key]) { ev.preventDefault(); actions[key](); return; }
     if (key in KEY_LABELS) { ev.preventDefault(); setLabel(KEY_LABELS[key]); }

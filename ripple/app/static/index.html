@@ -7,6 +7,11 @@
   <meta name="description" content="Ripple: a S$6 Wi-Fi board as a presence sensor that never loses a still person.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="css/sea.css">
+  <link rel="stylesheet" href="css/duel.css">
+  <link rel="stylesheet" href="css/panels.css">
+  <link rel="stylesheet" href="css/drawer.css">
+  <link rel="stylesheet" href="css/responsive.css">
 </head>
 <body data-state="unknown" data-mode="connecting" data-stale="false">
   <header class="masthead">
@@ -83,7 +88,10 @@
 
     <div class="instruments">
       <section class="duel" aria-labelledby="duel-title">
-        <h2 id="duel-title" class="section-title">Who decides the room is empty?</h2>
+        <div class="duel-head">
+          <h2 id="duel-title" class="section-title">Who decides the room is empty?</h2>
+          <p id="follows-badge" class="follows" role="status" hidden>Model room is obeying the <strong>motion sensor</strong></p>
+        </div>
         <div class="duel-grid">
           <article class="duel-side duel-pir" id="duel-pir" data-on="false" data-wrong="false">
             <h3 class="duel-name">Motion sensor <span class="duel-sub">how most rooms decide</span></h3>
@@ -224,8 +232,64 @@
       </span>
       <span id="label-text" class="strip-value num">none</span>
     </div>
+    <button type="button" class="btn appl-btn" id="btn-appliances" aria-haspopup="dialog" aria-controls="appliances" aria-expanded="false" data-armed="false">
+      Real appliances <span id="appl-count" class="appl-count num">0</span>
+      <span id="appl-arm" class="appl-arm">not armed</span> <kbd>A</kbd>
+    </button>
     <p id="toast" class="toast" role="status" aria-live="polite"></p>
   </footer>
+
+  <dialog id="appliances" class="drawer" aria-labelledby="appl-title" data-armed="false">
+    <div class="drawer-inner">
+      <header class="drawer-head">
+        <h2 id="appl-title" class="drawer-title">Real appliances</h2>
+        <button type="button" class="btn" id="appl-close">Close <kbd>Esc</kbd></button>
+      </header>
+      <p class="drawer-promise">Scanning only lists devices. Ripple never switches anything you have not ticked.</p>
+
+      <section class="arm-box" aria-labelledby="arm-title">
+        <h3 id="arm-title" class="drawer-h">Automatic switching</h3>
+        <label class="switch">
+          <input type="checkbox" id="arm-toggle" role="switch">
+          <span class="switch-track" aria-hidden="true"><span class="switch-knob"></span></span>
+          <span class="switch-text">Let Ripple switch real appliances</span>
+        </label>
+        <p id="arm-state" class="arm-state" role="status">Not armed. Nothing is switched automatically.</p>
+      </section>
+
+      <section class="dev-box" aria-labelledby="dev-title">
+        <div class="drawer-row">
+          <h3 id="dev-title" class="drawer-h">Smart devices on the network</h3>
+          <button type="button" class="btn" id="dev-scan">Scan</button>
+        </div>
+        <p id="dev-status" class="drawer-status" role="status"></p>
+        <ul id="dev-list" class="dev-list"></ul>
+        <p id="dev-empty" class="dev-empty">Nothing found. Works with WiZ and Yeelight bulbs and Daikin Wi-Fi air-conditioners on the same network.</p>
+      </section>
+
+      <section class="ir-box" aria-labelledby="ir-title">
+        <h3 id="ir-title" class="drawer-h">Infrared remote</h3>
+        <p class="drawer-note">Works with almost any air-conditioner, fan or TV that has a remote. It only sends what you taught it.</p>
+        <div class="ir-row" data-button="off">
+          <span class="ir-name">OFF button</span>
+          <button type="button" class="btn btn-small" data-ir="learn">Learn</button>
+          <button type="button" class="btn btn-small" data-ir="send">Send now</button>
+          <button type="button" class="btn btn-small btn-quiet" data-ir="clear">Forget</button>
+          <p class="ir-status" role="status" data-role="status"></p>
+        </div>
+        <div class="ir-row" data-button="on">
+          <span class="ir-name">ON button</span>
+          <button type="button" class="btn btn-small" data-ir="learn">Learn</button>
+          <button type="button" class="btn btn-small" data-ir="send">Send now</button>
+          <button type="button" class="btn btn-small btn-quiet" data-ir="clear">Forget</button>
+          <p class="ir-status" role="status" data-role="status"></p>
+        </div>
+      </section>
+    </div>
+  </dialog>
+
+  <template id="icon-light"><svg class="dev-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3z"></path></svg></template>
+  <template id="icon-aircon"><svg class="dev-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"></path></svg></template>
 
   <script type="module" src="js/main.js"></script>
 </body>

@@ -8,6 +8,10 @@ const CALIB_STATES = Object.freeze(['needed', 'running', 'done']);
 const DECIDERS = Object.freeze(['chip', 'laptop']);
 const RIVAL_NAMES = Object.freeze(['sound', 'shake', 'near']);
 const LABELS = Object.freeze(['empty', 'still', 'moving']);
+const DEVICE_KINDS = Object.freeze(['wiz', 'yeelight', 'daikin']);
+const DEVICE_CATEGORIES = Object.freeze(['light', 'aircon']);
+const FOLLOWERS = Object.freeze(['ripple', 'motion']);
+const MAX_DEVICES = 32;
 const MAX_WAVE = 300;
 const MAX_SUBCARRIERS = 128;
 const MAX_LINKS = 8;
@@ -67,7 +71,33 @@ function normPir(raw) {
 function normRoom(raw) {
   const r = obj(raw);
   if (!r) return null;
-  return Object.freeze({ lights: bool(r.lights), aircon: bool(r.aircon) });
+  return Object.freeze({ lights: bool(r.lights), aircon: bool(r.aircon), follows: pick(r.follows, FOLLOWERS) });
+}
+
+// last = { action: "on"|"off", ok: true|false|null (pending), reason: "test"|"auto", at: unix s }
+function normLastAction(raw) {
+  const l = obj(raw);
+  if (!l) return null;
+  return Object.freeze({
+    action: pick(l.action, ['on', 'off']), ok: bool(l.ok), reason: str(l.reason, 24), at: num(l.at),
+  });
+}
+
+function normDevices(raw) {
+  if (!Array.isArray(raw)) return Object.freeze([]);
+  return Object.freeze(raw.slice(0, MAX_DEVICES).map(obj).filter((d) => d && typeof d.id === 'string')
+    .map((d) => Object.freeze({
+      id: d.id.slice(0, 40),
+      kind: pick(d.kind, DEVICE_KINDS),
+      category: pick(d.category, DEVICE_CATEGORIES) ?? 'light',
+      name: str(d.name, 60),
+      host: str(d.host, 64),
+      model: str(d.model, 40),
+      is_on: bool(d.is_on),
+      enrolled: d.enrolled === true,
+      online: d.online === true,
+      last: normLastAction(d.last),
+    })));
 }
 
 function normLedger(raw) {
@@ -119,6 +149,8 @@ export function normalizeMessage(raw) {
     ledger: normLedger(m.ledger),
     calib: normCalib(m.calib),
     rivals: normRivals(m.rivals),
+    devices: normDevices(m.devices),
+    devices_enabled: bool(m.devices_enabled),
     env: normEnv(m.env),
     // undefined = the server did not say; null = no label
     label: 'label' in m ? (pick(m.label, LABELS)) : undefined,
