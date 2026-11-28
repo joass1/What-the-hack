@@ -120,6 +120,11 @@ class Engine:
             self._maybe_calibrate(buffer)
             reading = pipeline.read_link(buffer, self._baselines.get(buffer.link_id), self._now)
         chip = self._fresh_chip()
+        timer_over = self._calibrating_until is not None and self._now >= self._calibrating_until
+        if timer_over and buffer is None:
+            self._calibrating_until = None          # the link vanished mid-calibration
+        if chip is None and reading is None:
+            self._state = replace(self._state, label=detector.UNKNOWN)   # nothing to go on
         if chip is None and reading is not None and dt > 0:
             inputs = detector.to_inputs(reading.motion_raw, reading.shadow_raw,
                                         reading.breath.quality,
@@ -169,7 +174,9 @@ class Engine:
         }[after]
 
     def _calibration(self, link: str | None, chip: ChipVerdict | None) -> dict:
-        if self._calibrating_until is not None:
+        if chip is not None and int(chip.data.get("cal", 0)) == 1:
+            return {"state": CALIB_RUNNING, "progress": float(chip.data.get("cp", 0.0)), "age_s": 0}
+        if self._calibrating_until is not None and chip is None:
             left = max(self._calibrating_until - self._now, 0.0)
             return {"state": CALIB_RUNNING, "progress": round(1.0 - left / pipeline.CALIBRATION_S, 2),
                     "age_s": 0}
@@ -200,6 +207,7 @@ class Engine:
             "delta": [] if reading is None else np.round(reading.delta, SPECTRUM_DECIMALS).tolist(),
             "calib": self._calibration(link_id, chip),
             "env": self._env(chip),
+            "rivals": _rivals(chip),
             "label": self._label,
             "recording": self._recording,
             "msg": self._message,
@@ -245,7 +253,9 @@ class Engine:
             pir_wasted_wh=load * float(data.get("pws", 0)) / 3600.0,
             false_offs=int(data.get("fo", 0)),
         )
-        motion, presence = _number(data.get("m")), _number(data.get("p"))
+        known = label != detector.UNKNOWN            # the chip prints zeros when it has no inputs
+        motion = _number(data.get("m")) if known else None
+        presence = _number(data.get("p")) if known else None
         inputs = detector.Inputs(motion, presence)
         chip_config = replace(config, pir_timeout_s=float(data.get("tmo", config.pir_timeout_s)),
                               load_w=load)
@@ -258,6 +268,18 @@ class Engine:
             return None
         return {"temp_c": chip.data.get("tc"), "humidity": chip.data.get("hu"),
                 "light": chip.data.get("li")}
+
+
+RIVAL_NAMES = ("sound", "shake", "near")
+
+
+def _rivals(chip: ChipVerdict | None) -> list[dict]:
+    """The ordinary kit sensors on the model room, each with its own lamp."""
+    if chip is None or "rv" not in chip.data:
+        return []
+    bits = int(chip.data["rv"])
+    return [{"name": name, "on": bool(bits >> i & 1), "hit": bool(bits >> (i + 4) & 1)}
+            for i, name in enumerate(RIVAL_NAMES)]
 
 
 def _number(value) -> float | None:

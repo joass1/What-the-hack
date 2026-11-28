@@ -41,6 +41,7 @@ struct __attribute__((packed)) Packet {
   int16_t tempC10;
   uint8_t humidity;
   uint16_t light;
+  uint8_t rivals;         // low 3 bits: rival sensor lamps on; bits 4-6: just triggered
 };
 
 struct CsiFrame {

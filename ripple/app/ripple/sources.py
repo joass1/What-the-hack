@@ -21,7 +21,6 @@ log = logging.getLogger("ripple.source")
 
 BAUD = 921600
 RECONNECT_S = 2.0
-BOARD_RESET_S = 2.0
 QUEUE_MAX = 4000
 Line = tuple[float, str]
 
@@ -66,10 +65,16 @@ class SerialSource(Source):
 
         while not self._stop_event.is_set():
             try:
-                with serial.Serial(self.port, BAUD, timeout=0.2) as ser:
+                ser = serial.Serial()
+                ser.port, ser.baudrate, ser.timeout = self.port, BAUD, 0.2
+                ser.dtr = False               # keep both lines low so that opening the port
+                ser.rts = False               # does not restart the board and lose its state
+                ser.open()
+                with ser:
                     self._serial = ser
                     log.info("opened %s", self.port)
-                    time.sleep(BOARD_RESET_S)     # opening the port restarts the board
+                    ser.write(b"id
+")           # ask who it is: the board no longer restarts
                     self._read_loop(ser)
             except (serial.SerialException, OSError) as error:
                 log.warning("serial port %s unavailable: %s", self.port, error)

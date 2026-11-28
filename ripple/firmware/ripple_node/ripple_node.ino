@@ -17,21 +17,23 @@
 #include "detect.h"
 #include "radio.h"
 #if __has_include("room_io.h")
+#include "rivals.h"
 #include "room_io.h"
 #define HAVE_ROOM_IO 1
 #else
 #define HAVE_ROOM_IO 0
 #endif
 
-static const char *FW_VERSION = "ripple-0.3";
+static const char *FW_VERSION = "ripple-0.4";
 static const uint8_t LED_PIN = 38;                 // on-board RGB LED (v1.1 board)
 static const uint32_t SERIAL_BAUD = 921600;
 static const uint16_t TX_HZ_BEACON = 100;
 static const uint16_t TX_HZ_OTHER = 25;
 static const uint16_t MIN_LINK_HZ = 20;            // a link slower than this is not used
 static const uint32_t LINK_SILENT_MS = 1500;
+static const uint8_t LINK_BAD_SECONDS = 3;         // drop a link only after this many slow seconds
 static const uint32_t PEER_PACKET_FRESH_MS = 3000;
-static const uint8_t DET_EVERY_BINS = 2;           // verdict line at 10 Hz
+static const uint32_t DET_PERIOD_MS = 100;         // verdict line at 10 Hz
 static const float RIPPLE_FULL_SCALE = 2.5f;       // motion ratio that pins the needle
 static const uint8_t CLIP_LEVEL = 127;
 static const uint16_t PIR_TIMEOUTS_S[] = {5, 10, 20, 30, 60, 120, 300, 600, 900, 1800};
@@ -55,10 +57,10 @@ static int gCalBinsLeft = 0;
 static LinkKind gLinkKind = LINK_NONE;
 static uint8_t gLinkMac[6] = {};
 static uint32_t gLinkLastMs = 0;
+static uint8_t gLinkBadSeconds = 0;
 static uint32_t gAmbientFrames = 0;
 static float gMotion = 0, gPresence = 0, gMotionRaw = 0, gShadowRaw = 0;
 static bool gHaveInputs = false;
-static uint8_t gBinsSinceDet = 0;
 static uint32_t gClipped = 0, gFramesForRange = 0;
 static uint8_t gPeakForRange = 0;
 static uint8_t gBreathBpm = 0;            // told to us by the laptop, passed on to the room
@@ -68,6 +70,7 @@ static uint8_t gKnobIndex = 1;            // index into PIR_TIMEOUTS_S
 static uint8_t gCalRequest = 0;
 static uint8_t gSeenCalRequest = 0;
 static bool gSeenRoom = false;
+static uint16_t gSeenKnobS = 0;
 
 static Preferences prefs;
 static char gCmd[64];
@@ -213,8 +216,9 @@ static void finishCalibration() {
 }
 
 // Called once per closed 50 ms bin of the primary link.
-static void detectTick(float dt) {
-  if (gCal == CAL_RUNNING && --gCalBinsLeft <= 0) finishCalibration();
+static void detectTick(int closedBins) {
+  const float dt = min(closedBins * detect::BIN_S, 0.5f);
+  if (gCal == CAL_RUNNING && (gCalBinsLeft -= closedBins) <= 0) finishCalibration();
   if (!gBaseline.valid && gCal == CAL_NEEDED && gLink.binsHeld() >= detect::CAL_BINS) {
     gLink.buildBaseline(gBaseline);          // provisional: first 10 s stand in for "empty"
   }
@@ -226,10 +230,6 @@ static void detectTick(float dt) {
     gPresence = gShadowRaw / max(detect::shadowThreshold(gBaseline, gConfig), 1e-6f);
   }
   gState = detect::step(gState, gHaveInputs, gMotion, gPresence, dt, gConfig);
-  if (++gBinsSinceDet >= DET_EVERY_BINS) {
-    gBinsSinceDet = 0;
-    printDet();
-  }
 }
 
 static void printDet() {
@@ -249,6 +249,7 @@ static void printDet() {
   if (room && (rp.flags & radio::FLAG_ENV_VALID)) {
     Serial.printf(",\"tc\":%.1f,\"hu\":%u,\"li\":%u", rp.tempC10 / 10.0f, rp.humidity, rp.light);
   }
+  if (room) Serial.printf(",\"rv\":%u", rp.rivals);
   Serial.println("}");
 }
 
@@ -283,7 +284,7 @@ static void processFrame(const radio::CsiFrame &f) {
     if (nsub > 0) {
       gLinkLastMs = f.ms;
       const int closed = gLink.addFrame(f.ms, amp, nsub, f.rssi);
-      if (closed > 0) detectTick(min(closed * detect::BIN_S, 0.5f));
+      if (closed > 0) detectTick(closed);
     }
   }
   if (gRaw && !gRadio.sniff && Serial.availableForWrite() > 700) printFrame(f);
@@ -295,7 +296,9 @@ static void choosePrimaryLink(uint32_t ambientHz) {
   radio::Peer *peers = radio::peers();
   if (gLinkKind == LINK_PEER) {
     const int idx = radio::findPeer(gLinkMac);
-    if (idx >= 0 && peers[idx].hz >= MIN_LINK_HZ) return;      // keep a healthy link
+    const bool healthy = idx >= 0 && peers[idx].hz >= MIN_LINK_HZ;
+    gLinkBadSeconds = healthy ? 0 : gLinkBadSeconds + 1;
+    if (healthy || gLinkBadSeconds < LINK_BAD_SECONDS) return;  // ride out a short stutter
   }
   int best = -1;
   for (int i = 0; i < radio::MAX_PEERS; i++) {
@@ -313,7 +316,9 @@ static void choosePrimaryLink(uint32_t ambientHz) {
   memcpy(gLinkMac, mac, 6);
   gLink.reset();
   gBaseline = detect::Baseline();
-  gCal = loadBaselineFor(gLinkMac) ? CAL_DONE : CAL_NEEDED;
+  loadBaselineFor(gLinkMac);      // a head start only: the boards may have moved since
+  gCal = CAL_NEEDED;
+  gLinkBadSeconds = 0;
   Serial.printf("{\"ev\":\"link\",\"kind\":%u,\"id\":\"%02x%02x\",\"cal\":%u}\n", kind, mac[4], mac[5], gCal);
 }
 
@@ -323,7 +328,8 @@ static void autoRange() {
   const bool clipping = gClipped * 50 > gFramesForRange;       // more than 2 %
   if (clipping && gRadio.csiShift > radio::CSI_SHIFT_MIN) {
     radio::setCsiShift(--gRadio.csiShift);
-  } else if (!clipping && gPeakForRange < 45 && gRadio.csiShift < radio::CSI_SHIFT_MAX) {
+  } else if (!clipping && gPeakForRange < 45 && gRadio.csiShift < radio::CSI_SHIFT_MAX
+             && gCal != CAL_DONE) {
     radio::setCsiShift(++gRadio.csiShift);
   }
   gClipped = 0;
@@ -391,7 +397,8 @@ static void sensorHearRoom() {
     gSeenRoom = true;
     gSeenCalRequest = rp.calRequest;
   }
-  if (rp.knobTimeoutS >= 2 && (float)rp.knobTimeoutS != gConfig.pirTimeoutS) {
+  if (rp.knobTimeoutS >= 2 && rp.knobTimeoutS != gSeenKnobS) {
+    gSeenKnobS = rp.knobTimeoutS;                    // only a turn of the knob changes the timeout
     gConfig.pirTimeoutS = rp.knobTimeoutS;
   }
   if (rp.calRequest != gSeenCalRequest) {
@@ -447,7 +454,18 @@ static void roomLoop() {
   cmd.breathBpm = heard ? sp.breathBpm : 0;
   room::apply(cmd);
 
+  static uint8_t lastTriggered = 0;
+  rivals::poll(millis(), PIR_TIMEOUTS_S[gKnobIndex]);
+  const uint8_t triggered = rivals::triggeredBits();
+  for (uint8_t i = 0; i < rivals::COUNT; i++) {
+    if ((triggered & ~lastTriggered) & (1 << i)) {
+      Serial.printf("{\"ev\":\"rival\",\"name\":\"%s\"}\n", rivals::name(i));
+    }
+  }
+  lastTriggered = triggered;
+
   radio::Packet out = {};
+  out.rivals = rivals::occupiedBits() | (triggered << 4);
   out.knobTimeoutS = PIR_TIMEOUTS_S[gKnobIndex];
   out.calRequest = gCalRequest;
   out.flags = in.envValid ? radio::FLAG_ENV_VALID : 0;
@@ -527,12 +545,13 @@ static void handleCommand(char *line) {
   if (strcmp(line, "help") == 0) {
     Serial.println("# id | role <beacon|sensor|room> | group <n> | ch <1-13> | rate <0-200> | raw <0|1>");
     Serial.println("# sniff <0|1> | amb <mac hex4|off> | cal | pir <s> | ledger 0 | bpm <n>");
-    Serial.println("# set <mf|sf|rel|ms> <value> | save | reboot");
+    Serial.println("# set <mf|sf|rel|ms> <value> | clearbase | save | reboot");
     return;
   }
   if (strcmp(line, "save") == 0) saveSettings();
   else if (strcmp(line, "reboot") == 0) ESP.restart();
   else if (strcmp(line, "cal") == 0) startCalibration();
+  else if (strcmp(line, "clearbase") == 0) { gBaseline = detect::Baseline(); gCal = CAL_NEEDED; gLink.reset(); }
   else if (strncmp(line, "role ", 5) == 0) ok = setRoleByName(line + 5);
   else ok = numberCommand(line) || tuningCommand(line) || ambientCommand(line);
   Serial.printf("{\"ev\":\"%s\",\"cmd\":\"%s\"}\n", ok ? "ack" : "err", line);
@@ -562,7 +581,10 @@ void setup() {
   gState.pirRemainingS = gConfig.pirTimeoutS;
   Serial.printf("\n{\"ev\":\"boot\",\"fw\":\"%s\",\"reason\":%d}\n", FW_VERSION, (int)esp_reset_reason());
 #if HAVE_ROOM_IO
-  if (gRadio.role == radio::ROLE_ROOM) room::begin();
+  if (gRadio.role == radio::ROLE_ROOM) {
+    room::begin();
+    rivals::begin();
+  }
 #endif
   const bool ok = radio::begin(gRadio);
   Serial.printf("{\"ev\":\"radio\",\"ok\":%d}\n", ok);
@@ -582,6 +604,11 @@ void loop() {
       gState = detect::step(gState, false, 0, 0, 0.001f, gConfig);
     }
     sensorHearRoom();
+    static uint32_t lastDet = 0;
+    if (now - lastDet >= DET_PERIOD_MS) {
+      lastDet = now;
+      printDet();
+    }
     radio::Packet out = {};
     fillSensorFields(out);
     radio::setOutgoing(out);

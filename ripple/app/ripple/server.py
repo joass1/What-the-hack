@@ -30,6 +30,9 @@ from .sources import ReplaySource, SerialSource, SimSource, Source
 log = logging.getLogger("ripple.server")
 
 TICK_S = 0.1
+SEND_TIMEOUT_S = 0.5
+BPM_RELAY_S = 1.0               # how often the breathing rate is passed to the board
+BPM_RELAY_QUALITY = 0.55        # only a clear breathing signal is passed on
 MAX_LINES_PER_TICK = 2000
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 RECORDINGS_DIR = Path(__file__).resolve().parent.parent.parent / "recordings"
@@ -81,6 +84,13 @@ class Recorder:
         self.write(time.monotonic(), f"#{text}")
 
 
+def breath_to_relay(snapshot: dict) -> int:
+    """Breaths per minute to show on the model room; 0 when there is no clear signal."""
+    breath = snapshot.get("breath", {})
+    clear = snapshot.get("state") == "still" and breath.get("quality", 0.0) >= BPM_RELAY_QUALITY
+    return int(round(breath["bpm"])) if clear and breath.get("bpm") else 0
+
+
 def _ok(data=None) -> dict:
     return {"success": True, "data": data, "error": None}
 
@@ -88,22 +98,35 @@ def _ok(data=None) -> dict:
 def create_app(engine: Engine, source: Source, recorder: Recorder) -> FastAPI:
     clients: set[WebSocket] = set()
 
+    def drain() -> None:
+        for _ in range(MAX_LINES_PER_TICK):
+            try:
+                t, line = source.lines.get_nowait()
+            except queue.Empty:
+                return
+            recorder.write(t, line)
+            engine.on_line(t, line)
+
+    async def broadcast(message: str) -> None:
+        for client in list(clients):
+            try:
+                await asyncio.wait_for(client.send_text(message), SEND_TIMEOUT_S)
+            except Exception:           # a dead or stuck browser tab must not stop the others
+                clients.discard(client)
+
     async def pump() -> None:
+        last_bpm_at = 0.0
         while True:
             await asyncio.sleep(TICK_S)
-            for _ in range(MAX_LINES_PER_TICK):
-                try:
-                    t, line = source.lines.get_nowait()
-                except queue.Empty:
-                    break
-                recorder.write(t, line)
-                engine.on_line(t, line)
-            message = json.dumps(engine.tick(time.monotonic()))
-            for client in list(clients):
-                try:
-                    await client.send_text(message)
-                except (WebSocketDisconnect, RuntimeError):
-                    clients.discard(client)
+            try:
+                drain()
+                snapshot = engine.tick(time.monotonic())
+                if time.monotonic() - last_bpm_at >= BPM_RELAY_S:
+                    last_bpm_at = time.monotonic()
+                    source.send(f"bpm {breath_to_relay(snapshot)}")
+                await broadcast(json.dumps(snapshot))
+            except Exception:           # one bad line must never freeze the screen
+                log.exception("pump step failed")
 
     @contextlib.asynccontextmanager
     async def lifespan(_app: FastAPI):
