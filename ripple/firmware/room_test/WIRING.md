@@ -113,3 +113,33 @@ Each command you type gets an `{"ok":"..."}` reply, or `{"error":"..."}` if it w
   Some other relay boards use an optocoupler and are active-low. On those, a 3.3 V HIGH may not switch the relay fully off. If yours behaves like that,
   set `RELAY_ACTIVE_HIGH = false`. If it still won't release, the module needs a 5 V logic signal.
 - **Buzzer:** the KY-006 is driven directly from the pin, so it's fairly quiet. That's normal.
+
+## Rival sensors (the head-to-head)
+
+These are only read by the real firmware (`ripple_node` in the `room` role), not by `room_test`. Three ordinary kit sensors each try to answer "is someone here?", and each has its own lamp. A lamp lights when its sensor is triggered and goes dark after the timeout set by the knob. A still, quiet person a metre away triggers none of them, while the Ripple lamp stays on.
+
+| Part | Module pin (as printed) | Goes to board pin | Power |
+|---|---|---|---|
+| **SOUND**: microphone module (Bigsound KY-037 or Small sound KY-038) | `D0` | `7` | |
+| | `+` | `3V3` | 3V3 |
+| | `G` | `G` | |
+| | `A0` | not connected | |
+| **SHAKE**: shock module (KY-002) or tap module (KY-031), taped to the desk or chair | `S` | `15` | |
+| | `+` (middle) | `3V3` | 3V3 |
+| | `−` | `G` | |
+| **NEAR**: infrared proximity module ("Avoid", KY-032) | `OUT` | `16` | |
+| | `+` | `3V3` | 3V3 |
+| | `GND` | `G` | |
+| | `EN` | leave the jumper on | |
+| **SOUND lamp** (bare LED) | long leg (+) via **220 Ω** | `13` | |
+| **SHAKE lamp** (bare LED) | long leg (+) via **220 Ω** | `40` | |
+| **NEAR lamp** (bare LED) | long leg (+) via **220 Ω** | `41` | |
+| | every lamp's short leg (−) | `G` | |
+
+The five lamps on the panel, left to right: MOTION (pin 17), SOUND (13), SHAKE (40), NEAR (41), RIPPLE (18).
+
+Setting them up:
+- **SOUND:** turn the small blue screw on the module until its own little light is just off in a quiet room, then clap. The lamp should light.
+- **NEAR:** the two clear screws set range and frequency. Hold a hand 10 cm in front and adjust until the module's light comes on, and goes off when the hand is taken away.
+- The firmware takes each sensor's resting level when the board powers on, so keep hands away and stay quiet for the first two seconds.
+- Each trigger prints a line such as `{"ev":"rival","name":"sound"}` on the room board's serial port (921600 baud), which is the quickest way to check the wiring.
