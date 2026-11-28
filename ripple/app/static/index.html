@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ripple Presence Survey</title>
+  <meta name="description" content="Ripple: a S$6 Wi-Fi board as a presence sensor that never loses a still person.">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body data-state="unknown" data-mode="connecting" data-stale="false">
+  <header class="masthead">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 40 40" aria-hidden="true" focusable="false">
+        <circle cx="20" cy="20" r="4"></circle>
+        <circle cx="20" cy="20" r="10"></circle>
+        <circle cx="20" cy="20" r="17"></circle>
+      </svg>
+      <span class="brand-name">Ripple</span>
+      <span class="brand-sub">Wi-Fi presence survey &middot; one S$6 ESP32-S3 board</span>
+    </div>
+    <div class="masthead-alerts" role="status" aria-live="polite">
+      <span id="badge-sim" class="badge badge-sim" hidden>Simulated data</span>
+      <span id="badge-board" class="badge badge-alert" hidden>Board not connected</span>
+      <span id="badge-link" class="badge badge-alert" hidden>Server connection lost &middot; reconnecting</span>
+      <span id="badge-connecting" class="badge badge-quiet" hidden>Connecting to server&hellip;</span>
+    </div>
+    <p class="keys" aria-label="Keyboard shortcuts">
+      <kbd>C</kbd> calibrate <kbd>R</kbd> reset <kbd>E</kbd><kbd>S</kbd><kbd>M</kbd> label <kbd>0</kbd> clear <kbd>D</kbd> demo
+    </p>
+  </header>
+
+  <main class="chart">
+    <section class="survey" aria-label="What Ripple sees">
+      <div class="verdict">
+        <p class="eyebrow">Ripple says the room is</p>
+        <div class="verdict-live" aria-live="polite" aria-atomic="true">
+          <h1 id="verdict-word" class="verdict-word">&mdash;</h1>
+          <p id="verdict-msg" class="verdict-msg">Waiting for the first reading.</p>
+        </div>
+        <p class="verdict-since">
+          <span class="since-label">for</span>
+          <span id="verdict-since" class="big-num">&mdash;</span>
+          <span class="conf"><span class="conf-label">confidence</span> <span id="verdict-conf" class="num">&mdash;</span></span>
+        </p>
+      </div>
+
+      <figure class="pond" aria-label="Pond view: ripples grow with movement and swell with breathing">
+        <div class="canvas-box pond-box"><canvas id="pond-canvas" aria-hidden="true"></canvas></div>
+        <figcaption class="pond-caption">The pond: movement throws ripples; a still person swells with each breath.</figcaption>
+      </figure>
+
+      <div class="gauges" aria-label="Detector levels">
+        <div class="gauge" id="gauge-motion">
+          <span class="gauge-label">Motion</span>
+          <span class="gauge-value num" data-role="value">&mdash;</span>
+          <div class="gauge-track" aria-hidden="true">
+            <span class="gauge-fill" data-role="fill"></span>
+            <span class="gauge-threshold"><span>1.0 = moving</span></span>
+          </div>
+        </div>
+        <div class="gauge" id="gauge-presence">
+          <span class="gauge-label">Presence</span>
+          <span class="gauge-value num" data-role="value">&mdash;</span>
+          <div class="gauge-track" aria-hidden="true">
+            <span class="gauge-fill" data-role="fill"></span>
+            <span class="gauge-threshold"><span>1.0 = someone here</span></span>
+          </div>
+        </div>
+      </div>
+
+      <figure class="sea">
+        <div class="canvas-box sea-box"><canvas id="waterfall-canvas" role="img" aria-label="Waterfall of radio deviation from the empty room, last 25 seconds"></canvas></div>
+        <figcaption class="sea-caption">
+          <span class="sea-title">What the room looks like to Wi-Fi.</span>
+          Each column is one of <span id="sea-count" class="num">56</span> radio channels. Flat = nothing in the water.
+          <span class="sea-legend" aria-hidden="true">
+            <span class="legend-end">below</span><span class="legend-bar"></span><span class="legend-end">above empty room</span>
+          </span>
+        </figcaption>
+      </figure>
+    </section>
+
+    <div class="instruments">
+      <section class="duel" aria-labelledby="duel-title">
+        <h2 id="duel-title" class="section-title">Who decides the room is empty?</h2>
+        <div class="duel-grid">
+          <article class="duel-side duel-pir" id="duel-pir" data-on="false" data-wrong="false">
+            <h3 class="duel-name">Motion sensor <span class="duel-sub">how most rooms decide</span></h3>
+            <div class="ring-wrap">
+              <svg class="ring" viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+                <circle class="ring-track" cx="50" cy="50" r="42"></circle>
+                <circle class="ring-arc" id="pir-arc" cx="50" cy="50" r="42"></circle>
+              </svg>
+              <div class="ring-text">
+                <span id="pir-remaining" class="ring-num big-num">&mdash;</span>
+                <span class="ring-unit">until off</span>
+              </div>
+            </div>
+            <p class="duel-verdict"><span id="pir-onoff" class="onoff">&mdash;</span></p>
+            <p id="pir-note" class="duel-note">Switches off after <span id="pir-timeout" class="num">&mdash;</span> without movement.</p>
+            <p class="stamp" id="pir-stamp" aria-hidden="true">Switched off on a person</p>
+            <label class="pir-select">Timeout
+              <select id="pir-timeout-select" aria-label="Motion sensor timeout">
+                <option value="10">10 s</option>
+                <option value="20">20 s</option>
+                <option value="30">30 s</option>
+                <option value="60">60 s</option>
+                <option value="900">15 min</option>
+              </select>
+            </label>
+          </article>
+          <p class="duel-vs" aria-hidden="true">vs</p>
+          <article class="duel-side duel-ripple" id="duel-ripple" data-on="false">
+            <h3 class="duel-name">Ripple <span class="duel-sub">no timeout: reads the Wi-Fi ripples</span></h3>
+            <div class="ripple-mark" aria-hidden="true"><span></span><span></span><span></span></div>
+            <p class="duel-verdict"><span id="ripple-onoff" class="onoff">&mdash;</span></p>
+            <p id="ripple-note" class="duel-note">Waiting for a reading.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="breath" id="breath" data-clear="false" aria-labelledby="breath-title">
+        <div class="breath-head">
+          <h2 id="breath-title" class="section-title">Breathing</h2>
+          <p class="breath-readout">
+            <span id="breath-bpm" class="breath-bpm big-num">&mdash;</span>
+            <span id="breath-unit" class="breath-unit">no clear breathing signal</span>
+          </p>
+          <div class="quality" aria-label="Breathing signal quality">
+            <span class="quality-label">signal</span>
+            <span class="quality-track"><span id="breath-quality" class="quality-fill"></span></span>
+            <span id="breath-quality-num" class="quality-num num">&mdash;</span>
+          </div>
+        </div>
+        <div class="canvas-box breath-box"><canvas id="breath-canvas" role="img" aria-label="Breathing trace, last 30 seconds"></canvas></div>
+      </section>
+
+      <div class="lower">
+        <section class="room" aria-labelledby="room-title">
+          <h2 id="room-title" class="section-title">The room</h2>
+          <p class="room-sub">mirrors the model on the table</p>
+          <ul class="room-list">
+            <li class="appliance" id="room-lights" data-on="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-4 10.5c.8.8 1 1.6 1 2.5h6c0-.9.2-1.7 1-2.5A6 6 0 0 0 12 3z"></path></svg>
+              <span class="appliance-name">Lights</span>
+              <span class="appliance-state" data-role="state">&mdash;</span>
+            </li>
+            <li class="appliance" id="room-aircon" data-on="false">
+              <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7M9 4l3 2 3-2M9 20l3-2 3 2"></path></svg>
+              <span class="appliance-name">Air-con</span>
+              <span class="appliance-state" data-role="state">&mdash;</span>
+            </li>
+          </ul>
+        </section>
+
+        <section class="ledger" aria-labelledby="ledger-title">
+          <h2 id="ledger-title" class="section-title">Energy ledger <span class="ledger-session">this session <span id="ledger-session" class="num">&mdash;</span></span></h2>
+          <div class="ledger-hero">
+            <span id="ledger-saved" class="ledger-big big-num">&mdash;</span>
+            <span id="ledger-saved-unit" class="ledger-unit"></span>
+            <span class="ledger-hero-label">cooling + lighting not wasted</span>
+          </div>
+          <dl class="ledger-rows">
+            <div><dt>Time empty</dt><dd id="ledger-empty" class="num">&mdash;</dd></div>
+            <div class="ledger-pir"><dt>Motion sensor would have wasted</dt><dd id="ledger-pir-wasted" class="num">&mdash;</dd></div>
+            <div class="ledger-pir" id="ledger-falseoffs-row" data-bad="false"><dt>&hellip;and switched off on a person</dt><dd id="ledger-falseoffs" class="num">&mdash;</dd></div>
+          </dl>
+          <p class="footnote">Energy uses an assumed room load of <span id="ledger-load" class="num">&mdash;</span>&nbsp;W: an assumption, not a measurement.
+            <button type="button" class="link-button" id="btn-reset">Reset <kbd>R</kbd></button></p>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer class="status-strip">
+    <p class="strip-item"><span class="strip-label">Source</span> <span id="status-source" class="num strip-value">&mdash;</span></p>
+    <p class="strip-item strip-links"><span class="strip-label">Links</span> <span id="status-links" class="num strip-value">none</span></p>
+    <div class="strip-item strip-calib" id="calib" data-calib="needed">
+      <span class="strip-label">Baseline</span>
+      <span id="calib-text" class="strip-value">&mdash;</span>
+      <span class="calib-track" aria-hidden="true"><span id="calib-fill" class="calib-fill"></span></span>
+      <button type="button" class="btn" id="btn-calibrate">Calibrate empty room (10&nbsp;s) <kbd>C</kbd></button>
+    </div>
+    <div class="strip-item strip-record">
+      <button type="button" class="btn btn-toggle" id="btn-record" aria-pressed="false">Record</button>
+      <span class="strip-label">Label</span>
+      <span class="label-group" role="group" aria-label="Ground-truth label">
+        <button type="button" class="chip" data-label="empty" aria-pressed="false">E</button>
+        <button type="button" class="chip" data-label="still" aria-pressed="false">S</button>
+        <button type="button" class="chip" data-label="moving" aria-pressed="false">M</button>
+        <button type="button" class="chip" data-label="" aria-pressed="true">0</button>
+      </span>
+      <span id="label-text" class="strip-value num">none</span>
+    </div>
+    <p id="toast" class="toast" role="status" aria-live="polite"></p>
+  </footer>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
