@@ -29,7 +29,7 @@ constexpr bool RELAY_ACTIVE_HIGH = true;  // false if your relay module is activ
 constexpr bool LAMP_ACTIVE_HIGH = true;   // LED anode on GPIO via 220 R, cathode to GND
 constexpr bool LIGHT_INVERT = false;      // true for a common-ANODE RGB module
 constexpr bool ENCODER_REVERSE = false;   // flip if clockwise counts negative
-constexpr bool GAUGE_REVERSE = false;     // flip if the needle moves the wrong way
+constexpr bool GAUGE_REVERSE = true;      // flip if the needle moves the wrong way
 
 // ---------------------------------------------------------------- servos
 constexpr uint32_t SERVO_FREQ_HZ = 50;
@@ -41,8 +41,8 @@ constexpr float SERVO_RANGE_DEG = 180.0f;
 constexpr float LOUVRE_CLOSED_DEG = 20.0f;
 constexpr float LOUVRE_OPEN_DEG = 110.0f;
 constexpr float LOUVRE_SLEW_DEG_S = 120.0f;
-constexpr float GAUGE_ZERO_DEG = 20.0f;   // needle angle at ripple = 0
-constexpr float GAUGE_SPAN_DEG = 140.0f;  // travel from ripple 0 to ripple 1
+constexpr float GAUGE_ZERO_DEG = 28.0f;   // needle angle at ripple = 0
+constexpr float GAUGE_SPAN_DEG = 124.0f;  // travel from ripple 0 to ripple 1
 constexpr float GAUGE_SLEW_DEG_S = 400.0f;
 constexpr float GAUGE_FILTER_TAU_S = 0.05f;  // light low-pass: keeps visible twitches
 constexpr uint32_t SERVO_UPDATE_MS = 10;
