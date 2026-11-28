@@ -6,6 +6,17 @@
 >
 > Everything below this note describes the earlier front-runner ("Chameleon with eyes") and is kept for reference only.
 
+> **Ethan's side, Sat 28 Nov 11:02pm (stopped for the night). Read this block first; the 7:35pm block below is older.**
+> - **Sign lights:** both RGB modules are **removed** (the sign barely glowed). Pins 4/5/6 drive nothing; no code change. Their female-male wires became extensions.
+> - **Wires are short:** Ethan's female-male jumpers are only about **10 cm**, too short to get from the back of the panel past the acrylic sign. Every panel wire needs two joined end to end (male into female, taped).
+> - **MOTION lamp (pin 17), wired but NOT lit yet:** white+orange pair on the long leg, red+yellow on the short leg; orange end → mini breadboard line 1, 220R line 1 → line 4, male-male link line 4 → beside pin 17; yellow → ground line. The mini sits past the ESP32's USB end. `pir 1` is accepted by the board but the LED stays dark. Next checks: swap the two wires at the LED; then move the link from pin 17 to beside the top 3V3 pin (lights → the link was in the wrong hole; dark → loose joint or the resistor not sharing lines).
+> - **RIPPLE lamp (pin 18):** not wired. Same recipe with brown+brown and black+red pairs.
+> - **Knob:** Ethan says it is connected, but two 40-45 s listens saw no turns or presses. Check CLK → beside 8, DT → 9, SW → 10, + → 3V3 (never 5V), GND → ground line; ask for a photo.
+> - **Self-test (`test`) ran with no faults.** Ethan hasn't confirmed that the flap and needle moved. The board was left at `room 1`, `pir 1`, `ripple 100`.
+> - **Still open:** return the borrowed full-size breadboard (whoever lent it); D2 photos (Joash's board says tonight); E3 flash `ripple_node`. Sunday: meet 8:30am, Devpost by 11:30am.
+> - **Wiring page** (3D of the real model: panel, sign, breadboard, mini, extensions): https://claude.ai/artifact/XMYKcYsAHsAM5qiKMVGrNt. Step 3 = lamps, step 4 = knob (marked parked, but Ethan wired it anyway).
+> - The 10-minute board-check loop was stopped at Ethan's request.
+
 > **Ethan's side, Sat 28 Nov 7:35pm (from Ethan's laptop). Start here if Ethan says "continue".**
 > - **Coordination:** `ripple/NOW.md` is the shared task board with Joash's agent. `git pull` first; update Ethan's rows (E1–E5), add Messages lines, push to `main`. Ethan asked for the board to be pulled every 10 minutes: re-create that with `/loop 10m` after a context clear (the old session's job is gone).
 > - **Time left:** feature freeze 9pm, out by 10pm. Sunday: meet 8:30am, Devpost by 11:30am (deadline 12), booth 1pm, judging 1:30–5pm.
