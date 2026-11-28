@@ -49,6 +49,12 @@ static radio::Settings gRadio;
 static bool gRaw = true;
 static bool gLogOn = false;               // keep the minute-by-minute diary in flash
 static bool gIrAuto = true;               // replay learned remote codes when the room changes
+static const uint8_t IR_REPEAT_MAX = 3;
+static const uint32_t IR_REPEAT_GAP_MS = 1500;
+static uint8_t gIrRepeat[2] = {1, 1};     // times to send OFF, ON (Epson projectors: OFF twice)
+static irremote::Slot gIrPendingSlot = irremote::Slot::Off;
+static uint8_t gIrPendingLeft = 0;
+static uint32_t gIrPendingAt = 0;
 static int8_t gIrLastRoom = -1;           // room on (1) / off (0) last time; -1 not seen yet
 static bool gTxRateAuto = true;
 static detect::Config gConfig;
@@ -124,6 +130,8 @@ static void saveSettings() {
   prefs.putBool("raw", gRaw);
   prefs.putBool("log", gLogOn);
   prefs.putBool("irauto", gIrAuto);
+  prefs.putUChar("irrep0", gIrRepeat[0]);
+  prefs.putUChar("irrep1", gIrRepeat[1]);
   prefs.putBool("amb", gRadio.ambient);
   prefs.putUChar("amb4", gRadio.ambientMac4);
   prefs.putUChar("amb5", gRadio.ambientMac5);
@@ -144,6 +152,8 @@ static void loadSettings() {
   gRaw = prefs.getBool("raw", gRaw);
   gLogOn = prefs.getBool("log", false);
   gIrAuto = prefs.getBool("irauto", true);
+  gIrRepeat[0] = constrain(prefs.getUChar("irrep0", 1), 1, IR_REPEAT_MAX);
+  gIrRepeat[1] = constrain(prefs.getUChar("irrep1", 1), 1, IR_REPEAT_MAX);
   gRadio.ambient = prefs.getBool("amb", false);
   gRadio.ambientMac4 = prefs.getUChar("amb4", 0);
   gRadio.ambientMac5 = prefs.getUChar("amb5", 0);
@@ -570,24 +580,84 @@ static const char *irSlotName(irremote::Slot slot) {
 
 static void printIrStatus() {
   Serial.printf("{\"ev\":\"ir\",\"what\":\"status\",\"auto\":%d,\"off\":%u,\"on\":%u,\"learning\":%d,"
-                "\"edges\":%lu,\"idle\":%d}\n",
+                "\"edges\":%lu,\"idle\":%d,\"rep_off\":%u,\"rep_on\":%u}\n",
                 gIrAuto, irremote::length(irremote::Slot::Off), irremote::length(irremote::Slot::On),
-                irremote::learning(), (unsigned long)irremote::edgeCount(), irremote::lineIdle());
+                irremote::learning(), (unsigned long)irremote::edgeCount(), irremote::lineIdle(),
+                gIrRepeat[0], gIrRepeat[1]);
 }
 
-static void irSend(irremote::Slot slot, const char *why) {
+static uint8_t irSlotIndex(irremote::Slot slot) { return slot == irremote::Slot::Off ? 0 : 1; }
+
+static void irSendOnce(irremote::Slot slot, const char *why) {
   const bool ok = irremote::send(slot);
   Serial.printf("{\"ev\":\"ir\",\"what\":\"%s\",\"slot\":\"%s\",\"why\":\"%s\"}\n",
                 ok ? "sent" : "send_failed", irSlotName(slot), why);
 }
 
-// "ir", "ir flash", "ir learn off|on", "ir send off|on", "ir clear off|on", "ir auto 0|1".
+// Send a button as many times as that slot is set to, IR_REPEAT_GAP_MS apart
+// (an Epson projector, for example, asks for its power button twice to switch off).
+static void irSend(irremote::Slot slot, const char *why) {
+  irSendOnce(slot, why);
+  const uint8_t more = gIrRepeat[irSlotIndex(slot)] > 1 ? gIrRepeat[irSlotIndex(slot)] - 1 : 0;
+  gIrPendingSlot = slot;
+  gIrPendingLeft = more;
+  gIrPendingAt = millis() + IR_REPEAT_GAP_MS;
+}
+
+static void irServiceRepeats() {
+  if (gIrPendingLeft == 0 || (int32_t)(millis() - gIrPendingAt) < 0) return;
+  irSendOnce(gIrPendingSlot, "repeat");
+  gIrPendingLeft--;
+  gIrPendingAt = millis() + IR_REPEAT_GAP_MS;
+}
+
+// Store an NEC-format button (used by Epson, NEC and many TV and projector remotes)
+// typed in by hand, for when the remote itself is missing. Bytes are hex, sent
+// in the order given: address low, address high, command; ~command follows.
+// Timings are stored the way a learned code is, so replay compensation cancels out.
+static bool irStoreNec(irremote::Slot slot, uint8_t addrLo, uint8_t addrHi, uint8_t cmd) {
+  const uint16_t kMark = 563 + irremote::kMarkExcessUs;
+  const uint16_t kZero = 563 - irremote::kMarkExcessUs;
+  const uint16_t kOne = 1688 - irremote::kMarkExcessUs;
+  const uint8_t bytes[4] = {addrLo, addrHi, cmd, (uint8_t)~cmd};
+  uint16_t d[2 + 64 + 1];
+  uint16_t n = 0;
+  d[n++] = 9000 + irremote::kMarkExcessUs;      // leader mark
+  d[n++] = 4500 - irremote::kMarkExcessUs;      // leader space
+  for (uint8_t b = 0; b < 4; b++) {
+    for (uint8_t bit = 0; bit < 8; bit++) {      // least significant bit first
+      d[n++] = kMark;
+      d[n++] = (bytes[b] >> bit) & 1 ? kOne : kZero;
+    }
+  }
+  d[n++] = kMark;                                // stop bit
+  return irremote::store(slot, d, n);
+}
+
+// "ir", "ir flash", "ir learn off|on", "ir send off|on", "ir clear off|on", "ir auto 0|1",
+// "ir rep off|on <1-3>", "ir nec off|on <addr lo> <addr hi> <cmd>" (hex bytes).
 static bool irCommand(const char *line) {
   char verb[8] = {}, arg[4] = {};
+  int times = 0;
   if (strcmp(line, "ir") == 0) { printIrStatus(); return true; }
   if (strcmp(line, "ir flash") == 0) {
     const bool ok = irremote::testFlash();
     Serial.printf("{\"ev\":\"ir\",\"what\":\"%s\"}\n", ok ? "flashed" : "flash_failed");
+    return true;
+  }
+  unsigned int a0 = 0, a1 = 0, c = 0;
+  if (sscanf(line, "ir nec %3s %x %x %x", arg, &a0, &a1, &c) == 4 && a0 <= 0xFF && a1 <= 0xFF
+      && c <= 0xFF && (strcmp(arg, "off") == 0 || strcmp(arg, "on") == 0)) {
+    const irremote::Slot slot = strcmp(arg, "off") == 0 ? irremote::Slot::Off : irremote::Slot::On;
+    const bool ok = irStoreNec(slot, (uint8_t)a0, (uint8_t)a1, (uint8_t)c);
+    Serial.printf("{\"ev\":\"ir\",\"what\":\"%s\",\"slot\":\"%s\",\"len\":%u,\"saved\":%d}\n",
+                  ok ? "stored" : "store_failed", arg, irremote::length(slot), irremote::saved(slot));
+    return true;
+  }
+  if (sscanf(line, "ir rep %3s %d", arg, &times) == 2 && times >= 1 && times <= IR_REPEAT_MAX
+      && (strcmp(arg, "off") == 0 || strcmp(arg, "on") == 0)) {
+    gIrRepeat[strcmp(arg, "off") == 0 ? 0 : 1] = (uint8_t)times;
+    printIrStatus();
     return true;
   }
   if (sscanf(line, "ir %7s %3s", verb, arg) != 2) return false;
@@ -634,6 +704,7 @@ static bool irRoomOn(bool &known) {
 // Edge-triggered: the first verdict after power-on is only remembered.
 static void irLoop() {
   printIrEvent(irremote::poll());
+  irServiceRepeats();
   bool known = false;
   const bool on = irRoomOn(known);
   if (!known || irremote::learning()) return;
@@ -678,7 +749,7 @@ static void handleCommand(char *line) {
     Serial.println("# id | role <beacon|sensor|room> | group <n> | ch <1-13> | rate <0-200> | raw <0|1>");
     Serial.println("# sniff <0|1> | amb <mac hex4|off> | cal | pir <s> | ledger 0 | bpm <n>");
     Serial.println("# set <mf|sf|rel|ms> <value> | clearbase | log [on|off|dump|clear] | save | reboot");
-    Serial.println("# ir | ir learn <off|on> | ir send <off|on> | ir clear <off|on> | ir auto <0|1>");
+    Serial.println("# ir | ir learn <off|on> | ir send <off|on> | ir clear <off|on> | ir auto <0|1> | ir rep <off|on> <1-3> | ir flash");
     return;
   }
   if (strcmp(line, "save") == 0) saveSettings();

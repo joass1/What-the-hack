@@ -344,6 +344,15 @@ bool testFlash() {
   return ok;
 }
 
+bool store(Slot slot, const uint16_t* durations, uint16_t n) {
+  if (!validSlot(slot) || durations == nullptr || !validCode(durations, n)) return false;
+  const uint8_t s = slotIndex(slot);
+  memcpy(gCodes[s], durations, static_cast<size_t>(n) * sizeof(uint16_t));
+  gLens[s] = n;
+  saveSlot(s);
+  return true;
+}
+
 uint32_t edgeCount() { return gEdgeCount; }
 
 bool lineIdle() { return digitalRead(kRxPin) == HIGH; }
