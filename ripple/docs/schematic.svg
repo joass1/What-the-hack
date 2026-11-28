@@ -1,0 +1,308 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 1542" width="1500" height="1542">
+<defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#17222a"/></marker></defs>
+<rect width="100%" height="100%" fill="#ffffff"/>
+<text x="70.0" y="48.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="26" font-weight="700" fill="#17222a" text-anchor="start">Ripple: wiring schematic</text>
+<text x="70.0" y="72.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#56656d" text-anchor="start">Room board, ESP32-S3-DevKitC-1 v1.1. Numbers are the GPIO numbers printed beside the header pins. Blue wires drive outputs, green wires read inputs. Unplug USB before changing a wire.</text>
+<text x="1430.0" y="48.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="600" fill="#56656d" text-anchor="end">Team CTFudders · What The Hack 2026</text>
+<polyline points="625,266 591,266 425,233.0 395,233.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="261.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">4</text>
+<polyline points="625,294 591,294 425,252.0 395,252.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="289.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">5</text>
+<polyline points="625,322 591,322 425,271.0 395,271.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="317.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">6</text>
+<polyline points="625,350 591,350 425,390.0 395,390.0" fill="none" stroke="#2b8a3e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="345.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2b8a3e" text-anchor="middle">7</text>
+<polyline points="625,378 591,378 425,509.0 395,509.0" fill="none" stroke="#2b8a3e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="373.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2b8a3e" text-anchor="middle">15</text>
+<polyline points="625,406 591,406 425,628.0 395,628.0" fill="none" stroke="#2b8a3e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="401.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2b8a3e" text-anchor="middle">16</text>
+<polyline points="625,434 591,434 425,747.0 395,747.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="429.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">17</text>
+<polyline points="625,462 591,462 425,849.0 395,849.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="457.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">18</text>
+<polyline points="625,490 591,490 425,968.0 395,968.0" fill="none" stroke="#2b8a3e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="485.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2b8a3e" text-anchor="middle">8</text>
+<polyline points="625,574 591,574 425,987.0 395,987.0" fill="none" stroke="#2b8a3e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="569.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2b8a3e" text-anchor="middle">9</text>
+<polyline points="625,602 591,602 425,1006.0 395,1006.0" fill="none" stroke="#2b8a3e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="597.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2b8a3e" text-anchor="middle">10</text>
+<polyline points="625,630 591,630 425,1125.0 395,1125.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="625.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">11</text>
+<polyline points="625,658 591,658 425,1227.0 395,1227.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="653.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">12</text>
+<polyline points="625,686 591,686 425,1346.0 395,1346.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="681.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">13</text>
+<polyline points="625,714 591,714 425,1448.0 395,1448.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="608.0" y="709.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">14</text>
+<polyline points="875,266 909,266 1075,233.0 1105,233.0" fill="none" stroke="#2b8a3e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="892.0" y="261.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2b8a3e" text-anchor="middle">1</text>
+<polyline points="875,294 909,294 1075,335.0 1105,335.0" fill="none" stroke="#2b8a3e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="892.0" y="289.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2b8a3e" text-anchor="middle">2</text>
+<polyline points="875,322 909,322 1075,437.0 1105,437.0" fill="none" stroke="#2b8a3e" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="892.0" y="317.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2b8a3e" text-anchor="middle">42</text>
+<polyline points="875,350 909,350 1075,556.0 1105,556.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="892.0" y="345.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">41</text>
+<polyline points="875,378 909,378 1075,658.0 1105,658.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="892.0" y="373.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">40</text>
+<polyline points="875,630 909,630 1075,760.0 1105,760.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="892.0" y="625.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">47</text>
+<polyline points="875,658 909,658 1075,879.0 1105,879.0" fill="none" stroke="#2f6fd6" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/><text x="892.0" y="653.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#2f6fd6" text-anchor="middle">21</text>
+<rect x="625" y="112" width="250" height="718" rx="10" fill="#1d3b34"/>
+<rect x="687" y="122" width="126" height="150" rx="4" fill="#b8c0c4"/>
+<text x="750.0" y="142.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#4a5559" text-anchor="middle">antenna end</text>
+<text x="750.0" y="204.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#2a3236" text-anchor="middle">ESP32-S3</text>
+<text x="750.0" y="222.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#2a3236" text-anchor="middle">WROOM-1 N16R8</text>
+<text x="750.0" y="327.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="17" font-weight="700" fill="#e8f2ee" text-anchor="middle">ROOM BOARD</text>
+<text x="750.0" y="346.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#7f9a92" text-anchor="middle">DevKitC-1 v1.1</text>
+<text x="750.0" y="412.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#7f9a92" text-anchor="middle">on-board RGB LED</text>
+<text x="750.0" y="427.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#7f9a92" text-anchor="middle">= GPIO38, no wire</text>
+<text x="639.0" y="162.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#7f9a92" text-anchor="start">J1</text>
+<text x="861.0" y="162.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#7f9a92" text-anchor="end">J3</text>
+<circle cx="625" cy="182" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="186.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ffb070" text-anchor="start">3V3</text>
+<circle cx="625" cy="210" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="214.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ffb070" text-anchor="start">3V3</text>
+<circle cx="625" cy="238" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="242.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="start">RST</text>
+<circle cx="625" cy="266" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="270.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">4</text>
+<circle cx="625" cy="294" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="298.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">5</text>
+<circle cx="625" cy="322" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="326.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">6</text>
+<circle cx="625" cy="350" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="354.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">7</text>
+<circle cx="625" cy="378" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="382.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">15</text>
+<circle cx="625" cy="406" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="410.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">16</text>
+<circle cx="625" cy="434" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="438.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">17</text>
+<circle cx="625" cy="462" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="466.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">18</text>
+<circle cx="625" cy="490" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="494.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">8</text>
+<circle cx="625" cy="518" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="522.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="start">3</text>
+<circle cx="625" cy="546" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="550.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="start">46</text>
+<circle cx="625" cy="574" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="578.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">9</text>
+<circle cx="625" cy="602" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="606.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">10</text>
+<circle cx="625" cy="630" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="634.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">11</text>
+<circle cx="625" cy="658" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="662.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">12</text>
+<circle cx="625" cy="686" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="690.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">13</text>
+<circle cx="625" cy="714" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="718.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">14</text>
+<circle cx="625" cy="742" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="746.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#ff8d86" text-anchor="start">5V</text>
+<circle cx="625" cy="770" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="639.0" y="774.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="start">G</text>
+<circle cx="875" cy="182" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="186.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="end">G</text>
+<circle cx="875" cy="210" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="214.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">43</text>
+<circle cx="875" cy="238" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="242.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">44</text>
+<circle cx="875" cy="266" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="270.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="end">1</text>
+<circle cx="875" cy="294" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="298.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="end">2</text>
+<circle cx="875" cy="322" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="326.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="end">42</text>
+<circle cx="875" cy="350" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="354.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="end">41</text>
+<circle cx="875" cy="378" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="382.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="end">40</text>
+<circle cx="875" cy="406" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="410.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">39</text>
+<circle cx="875" cy="434" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="438.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">38</text>
+<circle cx="875" cy="462" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="466.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">37</text>
+<circle cx="875" cy="490" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="494.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">36</text>
+<circle cx="875" cy="518" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="522.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">35</text>
+<circle cx="875" cy="546" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="550.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">0</text>
+<circle cx="875" cy="574" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="578.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">45</text>
+<circle cx="875" cy="602" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="606.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">48</text>
+<circle cx="875" cy="630" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="634.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="end">47</text>
+<circle cx="875" cy="658" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="662.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="end">21</text>
+<circle cx="875" cy="686" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="690.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">20</text>
+<circle cx="875" cy="714" r="5" fill="#5c6f69" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="718.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="400" fill="#7f9a92" text-anchor="end">19</text>
+<circle cx="875" cy="742" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="746.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="end">G</text>
+<circle cx="875" cy="770" r="5" fill="#e0b54a" stroke="#1d3b34" stroke-width="1.5"/>
+<text x="861.0" y="774.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="700" fill="#e8f2ee" text-anchor="end">G</text>
+<rect x="677" y="822" width="36" height="14" rx="3" fill="#b8c0c4"/>
+<text x="695.0" y="854.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#56656d" text-anchor="middle">UART port (use this)</text>
+<rect x="787" y="822" width="36" height="14" rx="3" fill="#b8c0c4"/>
+<text x="805.0" y="854.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#56656d" text-anchor="middle">USB port</text>
+<rect x="95" y="180.0" width="300" height="145.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="199.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">Room light</text>
+<text x="107.0" y="215.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">2 x RGB module (HW-479 / KY-016) in parallel</text>
+<text x="383.0" y="237.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="end">R</text>
+<circle cx="395" cy="233.0" r="3.6" fill="#2f6fd6"/>
+<text x="383.0" y="256.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="end">G</text>
+<circle cx="395" cy="252.0" r="3.6" fill="#2f6fd6"/>
+<text x="383.0" y="275.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="end">B</text>
+<circle cx="395" cy="271.0" r="3.6" fill="#2f6fd6"/>
+<rect x="107.0" y="280.0" width="42.0" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="128.0" y="292.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">− → G</text>
+<text x="107.0" y="311.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">Modules without resistors: 220 Ω in each colour wire</text>
+<rect x="95" y="337.0" width="300" height="107.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="356.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">SOUND rival</text>
+<text x="107.0" y="372.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">Microphone module (KY-037 / KY-038)</text>
+<text x="383.0" y="394.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2b8a3e" text-anchor="end">D0</text>
+<circle cx="395" cy="390.0" r="3.6" fill="#2b8a3e"/>
+<rect x="107.0" y="399.0" width="55.2" height="17" rx="8.5" fill="#e08a1e" fill-opacity="0.12" stroke="#e08a1e"/><text x="134.6" y="411.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#e08a1e" text-anchor="middle">+ → 3V3</text>
+<rect x="168.2" y="399.0" width="42.0" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="189.2" y="411.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">G → G</text>
+<text x="107.0" y="430.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">A0 not connected. Blue screw: light just off when quiet</text>
+<rect x="95" y="456.0" width="300" height="107.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="475.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">SHAKE rival</text>
+<text x="107.0" y="491.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">Shock or tap module (KY-002 / KY-031)</text>
+<text x="383.0" y="513.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2b8a3e" text-anchor="end">S</text>
+<circle cx="395" cy="509.0" r="3.6" fill="#2b8a3e"/>
+<rect x="107.0" y="518.0" width="55.2" height="17" rx="8.5" fill="#e08a1e" fill-opacity="0.12" stroke="#e08a1e"/><text x="134.6" y="530.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#e08a1e" text-anchor="middle">+ → 3V3</text>
+<rect x="168.2" y="518.0" width="42.0" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="189.2" y="530.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">− → G</text>
+<text x="107.0" y="549.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">Taped to the desk or chair</text>
+<rect x="95" y="575.0" width="300" height="107.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="594.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">NEAR rival</text>
+<text x="107.0" y="610.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">IR proximity module (KY-032 "Avoid")</text>
+<text x="383.0" y="632.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2b8a3e" text-anchor="end">OUT</text>
+<circle cx="395" cy="628.0" r="3.6" fill="#2b8a3e"/>
+<rect x="107.0" y="637.0" width="55.2" height="17" rx="8.5" fill="#e08a1e" fill-opacity="0.12" stroke="#e08a1e"/><text x="134.6" y="649.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#e08a1e" text-anchor="middle">+ → 3V3</text>
+<rect x="168.2" y="637.0" width="55.2" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="195.8" y="649.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">GND → G</text>
+<text x="107.0" y="668.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">Leave the EN jumper on</text>
+<rect x="95" y="694.0" width="300" height="90.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="713.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">MOTION lamp</text>
+<text x="107.0" y="729.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">LED on the panel</text>
+<text x="383.0" y="751.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="end">long leg, via 220 Ω</text>
+<circle cx="395" cy="747.0" r="3.6" fill="#2f6fd6"/>
+<rect x="107.0" y="756.0" width="94.8" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="154.4" y="768.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">short leg → G</text>
+<rect x="95" y="796.0" width="300" height="107.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="815.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">RIPPLE lamp</text>
+<text x="107.0" y="831.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">Green LED on the panel</text>
+<text x="383.0" y="853.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="end">long leg, via 220 Ω</text>
+<circle cx="395" cy="849.0" r="3.6" fill="#2f6fd6"/>
+<rect x="107.0" y="858.0" width="94.8" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="154.4" y="870.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">short leg → G</text>
+<text x="107.0" y="889.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">Green may need 100 Ω to be bright at 3.3 V</text>
+<rect x="95" y="915.0" width="300" height="145.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="934.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">Timeout knob</text>
+<text x="107.0" y="950.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">Rotary encoder (KY-040)</text>
+<text x="383.0" y="972.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2b8a3e" text-anchor="end">CLK</text>
+<circle cx="395" cy="968.0" r="3.6" fill="#2b8a3e"/>
+<text x="383.0" y="991.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2b8a3e" text-anchor="end">DT</text>
+<circle cx="395" cy="987.0" r="3.6" fill="#2b8a3e"/>
+<text x="383.0" y="1010.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2b8a3e" text-anchor="end">SW</text>
+<circle cx="395" cy="1006.0" r="3.6" fill="#2b8a3e"/>
+<rect x="107.0" y="1015.0" width="55.2" height="17" rx="8.5" fill="#e08a1e" fill-opacity="0.12" stroke="#e08a1e"/><text x="134.6" y="1027.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#e08a1e" text-anchor="middle">+ → 3V3</text>
+<rect x="168.2" y="1015.0" width="55.2" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="195.8" y="1027.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">GND → G</text>
+<text x="107.0" y="1046.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">+ must be 3V3: its pull-ups feed CLK and DT</text>
+<rect x="95" y="1072.0" width="300" height="90.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="1091.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">Louvre servo</text>
+<text x="107.0" y="1107.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">SG90 in the acrylic sign (air-con flap)</text>
+<text x="383.0" y="1129.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="end">orange (signal)</text>
+<circle cx="395" cy="1125.0" r="3.6" fill="#2f6fd6"/>
+<rect x="107.0" y="1134.0" width="61.8" height="17" rx="8.5" fill="#d64541" fill-opacity="0.12" stroke="#d64541"/><text x="137.9" y="1146.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#d64541" text-anchor="middle">red → 5V</text>
+<rect x="174.8" y="1134.0" width="68.4" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="209.0" y="1146.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">brown → G</text>
+<rect x="95" y="1174.0" width="300" height="107.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="1193.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">Gauge servo</text>
+<text x="107.0" y="1209.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">SG90 in the panel (needle)</text>
+<text x="383.0" y="1231.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="end">orange (signal)</text>
+<circle cx="395" cy="1227.0" r="3.6" fill="#2f6fd6"/>
+<rect x="107.0" y="1236.0" width="61.8" height="17" rx="8.5" fill="#d64541" fill-opacity="0.12" stroke="#d64541"/><text x="137.9" y="1248.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#d64541" text-anchor="middle">red → 5V</text>
+<rect x="174.8" y="1236.0" width="68.4" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="209.0" y="1248.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">brown → G</text>
+<text x="107.0" y="1267.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">470 to 1000 µF across 5V and G if the board resets</text>
+<rect x="95" y="1293.0" width="300" height="90.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="1312.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">SOUND lamp</text>
+<text x="107.0" y="1328.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">LED on the panel</text>
+<text x="383.0" y="1350.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="end">long leg, via 220 Ω</text>
+<circle cx="395" cy="1346.0" r="3.6" fill="#2f6fd6"/>
+<rect x="107.0" y="1355.0" width="94.8" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="154.4" y="1367.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">short leg → G</text>
+<rect x="95" y="1395.0" width="300" height="107.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="107.0" y="1414.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">Buzzer</text>
+<text x="107.0" y="1430.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">Passive buzzer (KY-006)</text>
+<text x="383.0" y="1452.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="end">S</text>
+<circle cx="395" cy="1448.0" r="3.6" fill="#2f6fd6"/>
+<rect x="107.0" y="1457.0" width="42.0" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="128.0" y="1469.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">− → G</text>
+<text x="107.0" y="1488.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">Middle pin not connected</text>
+<rect x="1105" y="180.0" width="300" height="90.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="1117.0" y="199.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">Temperature</text>
+<text x="1117.0" y="215.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">DHT11 module</text>
+<text x="1117.0" y="237.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2b8a3e" text-anchor="start">S (data)</text>
+<circle cx="1105" cy="233.0" r="3.6" fill="#2b8a3e"/>
+<rect x="1117.0" y="242.0" width="55.2" height="17" rx="8.5" fill="#e08a1e" fill-opacity="0.12" stroke="#e08a1e"/><text x="1144.6" y="254.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#e08a1e" text-anchor="middle">+ → 3V3</text>
+<rect x="1178.2" y="242.0" width="42.0" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="1199.2" y="254.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">− → G</text>
+<rect x="1105" y="282.0" width="300" height="90.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="1117.0" y="301.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">Room light level</text>
+<text x="1117.0" y="317.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">Photoresistor module (KY-018)</text>
+<text x="1117.0" y="339.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2b8a3e" text-anchor="start">S</text>
+<circle cx="1105" cy="335.0" r="3.6" fill="#2b8a3e"/>
+<rect x="1117.0" y="344.0" width="55.2" height="17" rx="8.5" fill="#e08a1e" fill-opacity="0.12" stroke="#e08a1e"/><text x="1144.6" y="356.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#e08a1e" text-anchor="middle">+ → 3V3</text>
+<rect x="1178.2" y="344.0" width="42.0" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="1199.2" y="356.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">− → G</text>
+<rect x="1105" y="384.0" width="300" height="107.0" rx="7" fill="#f6f8f8" stroke="#cf3f2a" stroke-dasharray="5 4"/>
+<text x="1117.0" y="403.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">IR receiver</text>
+<text x="1393.0" y="403.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#cf3f2a" text-anchor="end">on the BEACON</text>
+<text x="1117.0" y="419.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">HW-490 / KY-022</text>
+<text x="1117.0" y="441.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2b8a3e" text-anchor="start">S</text>
+<circle cx="1105" cy="437.0" r="3.6" fill="#2b8a3e"/>
+<rect x="1117.0" y="446.0" width="55.2" height="17" rx="8.5" fill="#e08a1e" fill-opacity="0.12" stroke="#e08a1e"/><text x="1144.6" y="458.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#e08a1e" text-anchor="middle">+ → 3V3</text>
+<rect x="1178.2" y="446.0" width="42.0" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="1199.2" y="458.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">− → G</text>
+<text x="1117.0" y="477.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">Learns a remote's OFF and ON buttons</text>
+<rect x="1105" y="503.0" width="300" height="90.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="1117.0" y="522.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">NEAR lamp</text>
+<text x="1117.0" y="538.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">LED on the panel</text>
+<text x="1117.0" y="560.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="start">long leg, via 220 Ω</text>
+<circle cx="1105" cy="556.0" r="3.6" fill="#2f6fd6"/>
+<rect x="1117.0" y="565.0" width="94.8" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="1164.4" y="577.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">short leg → G</text>
+<rect x="1105" y="605.0" width="300" height="90.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="1117.0" y="624.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">SHAKE lamp</text>
+<text x="1117.0" y="640.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">LED on the panel</text>
+<text x="1117.0" y="662.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="start">long leg, via 220 Ω</text>
+<circle cx="1105" cy="658.0" r="3.6" fill="#2f6fd6"/>
+<rect x="1117.0" y="667.0" width="94.8" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="1164.4" y="679.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">short leg → G</text>
+<rect x="1105" y="707.0" width="300" height="107.0" rx="7" fill="#f6f8f8" stroke="#cf3f2a" stroke-dasharray="5 4"/>
+<text x="1117.0" y="726.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">IR LED</text>
+<text x="1393.0" y="726.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="700" fill="#cf3f2a" text-anchor="end">on the BEACON</text>
+<text x="1117.0" y="742.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">HW-481 / KY-005</text>
+<text x="1117.0" y="764.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="start">S</text>
+<circle cx="1105" cy="760.0" r="3.6" fill="#2f6fd6"/>
+<rect x="1117.0" y="769.0" width="55.2" height="17" rx="8.5" fill="#e08a1e" fill-opacity="0.12" stroke="#e08a1e"/><text x="1144.6" y="781.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#e08a1e" text-anchor="middle">+ → 3V3</text>
+<rect x="1178.2" y="769.0" width="42.0" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="1199.2" y="781.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">− → G</text>
+<text x="1117.0" y="800.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">Replays OFF / ON at 38 kHz, under 1 m from the device</text>
+<rect x="1105" y="826.0" width="300" height="107.0" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="1117.0" y="845.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14.5" font-weight="700" fill="#17222a" text-anchor="start">Relay</text>
+<text x="1117.0" y="861.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="400" fill="#56656d" text-anchor="start">KY-019 relay module</text>
+<text x="1117.0" y="883.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12.5" font-weight="600" fill="#2f6fd6" text-anchor="start">S</text>
+<circle cx="1105" cy="879.0" r="3.6" fill="#2f6fd6"/>
+<rect x="1117.0" y="888.0" width="48.6" height="17" rx="8.5" fill="#d64541" fill-opacity="0.12" stroke="#d64541"/><text x="1141.3" y="900.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#d64541" text-anchor="middle">+ → 5V</text>
+<rect x="1171.6" y="888.0" width="42.0" height="17" rx="8.5" fill="#222222" fill-opacity="0.12" stroke="#222222"/><text x="1192.6" y="900.5" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#222222" text-anchor="middle">− → G</text>
+<text x="1117.0" y="919.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="400" fill="#56656d" text-anchor="start" font-style="italic">COM / NO switch a 5 V USB fan or lamp only. Never mains.</text>
+<text x="660.0" y="910.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#17222a" text-anchor="start">Power</text>
+<line x1="660" y1="936" x2="710" y2="936" stroke="#d64541" stroke-width="4" stroke-linecap="round"/>
+<text x="722.0" y="940.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#17222a" text-anchor="start">5V pin: both servos' red wire and the relay's +.</text>
+<text x="722.0" y="957.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#17222a" text-anchor="start">Nothing else.</text>
+<line x1="660" y1="982" x2="710" y2="982" stroke="#e08a1e" stroke-width="4" stroke-linecap="round"/>
+<text x="722.0" y="986.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#17222a" text-anchor="start">3V3 pins: every sensor's +, the knob's + and both IR</text>
+<text x="722.0" y="1003.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#17222a" text-anchor="start">modules' +. The GPIOs are 3.3 V only.</text>
+<line x1="660" y1="1028" x2="710" y2="1028" stroke="#222222" stroke-width="4" stroke-linecap="round"/>
+<text x="722.0" y="1032.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#17222a" text-anchor="start">G pins: every −, GND, brown wire and LED short leg,</text>
+<text x="722.0" y="1049.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="13" font-weight="400" fill="#17222a" text-anchor="start">joined on one ground row.</text>
+<text x="660.0" y="1108.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="15" font-weight="700" fill="#17222a" text-anchor="start">The three boards</text>
+<rect x="660" y="1122" width="330" height="82" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="672.0" y="1144.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#17222a" text-anchor="start">BEACON</text>
+<text x="672.0" y="1162.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#17222a" text-anchor="start">sends Wi-Fi packets 100 times a second</text>
+<text x="672.0" y="1178.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#56656d" text-anchor="start">carries the IR receiver and IR LED</text>
+<text x="672.0" y="1195.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#56656d" text-anchor="start">Power: power bank or charger</text>
+<line x1="700" y1="1208" x2="700" y2="1235" stroke="#17222a" stroke-width="1.8" marker-end="url(#arr)"/>
+<text x="712.0" y="1225.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#56656d" text-anchor="start">Wi-Fi packets over ESP-NOW</text>
+<rect x="660" y="1238" width="330" height="82" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="672.0" y="1260.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#17222a" text-anchor="start">SENSOR</text>
+<text x="672.0" y="1278.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#17222a" text-anchor="start">measures the radio, decides on the chip</text>
+<text x="672.0" y="1294.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#56656d" text-anchor="start">EMPTY / STILL / MOVING, in the sealed box</text>
+<text x="672.0" y="1311.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#56656d" text-anchor="start">Power: laptop USB (for the dashboard)</text>
+<line x1="700" y1="1324" x2="700" y2="1351" stroke="#17222a" stroke-width="1.8" marker-end="url(#arr)"/>
+<text x="712.0" y="1341.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11" font-weight="600" fill="#56656d" text-anchor="start">the verdict, over ESP-NOW</text>
+<rect x="660" y="1354" width="330" height="82" rx="7" fill="#f6f8f8" stroke="#cad4d5"/>
+<text x="672.0" y="1376.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="14" font-weight="700" fill="#17222a" text-anchor="start">ROOM</text>
+<text x="672.0" y="1394.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#17222a" text-anchor="start">obeys the verdict</text>
+<text x="672.0" y="1410.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#56656d" text-anchor="start">everything on this sheet</text>
+<text x="672.0" y="1427.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="11.5" font-weight="600" fill="#56656d" text-anchor="start">Power: power bank or laptop</text>
+<text x="1020.0" y="1144.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#56656d" text-anchor="start">All three boards run the same sketch</text>
+<text x="1020.0" y="1162.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#56656d" text-anchor="start">(ripple/firmware/ripple_node) and remember</text>
+<text x="1020.0" y="1180.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#56656d" text-anchor="start">their role. The sensor needs no wiring</text>
+<text x="1020.0" y="1198.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#56656d" text-anchor="start">beyond USB. The two IR modules (dashed,</text>
+<text x="1020.0" y="1216.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#56656d" text-anchor="start">right) sit on the beacon in our build;</text>
+<text x="1020.0" y="1234.0" font-family="Segoe UI, Helvetica, Arial, sans-serif" font-size="12" font-weight="400" fill="#56656d" text-anchor="start">the pins are the same on any board.</text>
+</svg>

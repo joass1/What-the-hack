@@ -37,7 +37,7 @@
 | D2 | Photos of the build | Ethan | **to do, tonight before 10pm** | Whole model from the front, panel close up, sign, room-board wiring, sensor box, both stands on a table. Daylight or a lamp, plain background. List in `SUBMISSION.md` row 4. |
 | D3 | Demo video, 60 to 90 s | Ethan films, Joash is the person | Sunday 8:30 to 10am | Still person between the boards, the motion lamp goes dark and RIPPLE stays on; they leave and the louvre closes; knob press hands the room to the motion sensor. |
 | D4 | Repo front page for judges | Joash's agent | **done 8:00pm** | New root `README.md` points at `ripple/` and lists the supporting files. |
-| D5 | Drawn schematic (they ask for "schematics") | Joash's agent | **doing** | `ripple/docs/schematic.svg`, drawn from `WIRING.md`. |
+| D5 | Drawn schematic (they ask for "schematics") | Joash's agent | **done 8:05pm** | `ripple/docs/schematic.svg` (and `.png` for the slides), drawn from `WIRING.md` by `ripple/docs/schematic/gen_schematic.py`. If a pin changes, change it there and re-run. |
 | D6 | Ethan's consent form is public in the repo root | Ethan | **decide** | `WTH 2026 Consent Form - Ethan Tay Ying Hao.docx` and `.pdf`. If Ethan wants them out: `git rm` both and push. They stay in the git history either way. |
 
 ## Who owns which files
