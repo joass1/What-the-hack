@@ -73,8 +73,7 @@ class SerialSource(Source):
                 with ser:
                     self._serial = ser
                     log.info("opened %s", self.port)
-                    ser.write(b"id
-")           # ask who it is: the board no longer restarts
+                    ser.write(b"id\n")            # ask who it is: the board no longer restarts
                     self._read_loop(ser)
             except (serial.SerialException, OSError) as error:
                 log.warning("serial port %s unavailable: %s", self.port, error)
