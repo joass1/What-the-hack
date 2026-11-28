@@ -1,0 +1,818 @@
+{
+ "design:electronics-firmware": {
+  "summary": "One board (the one on COM4) reads four light sensors on GPIO4-7 and drives four fin servos on GPIO11-14; a second board only lends its 5V pin to power the servos, with grounds joined. Ask the organisers for 6 micro servos now (4 fins, 1 spare, 1 optional set-point needle; 4 is the minimum): the count does not depend on the 3D design, so the request need not wait. The fins hold light in a 40-60 band with small steps and a pause on reversal, and work with no laptop program. The board prints one JSON line a second and takes short text commands. A test sketch using these exact calls compiled on core 4.0.0; nothing has been run on hardware.",
+  "plan_markdown": "## Decision: one board runs everything\n\nBoard A (on COM4) reads four light sensors and drives four servos: one program, one COM port, one feed for Joash. The chip has 8 PWM channels and 7 safe analog pins, so it fits. Take the photoresistor module from each of the four kits. Board B only supplies 5V to the servos.\n\n## Pin table (all on board A's left header; read the printed labels)\n\n| Pin | Connects to | Wire |\n|---|---|---|\n| 3V3 | top red rail, then the middle \"+\" pin of every sensor module | red |\n| G | both blue rails | black |\n| GPIO4, 5, 6, 7 | \"S\" of light sensors 1 to 4 | green, blue, purple, grey |\n| GPIO11, 12, 13, 14 | orange signal wire of fin servos 1 to 4 | yellow or orange |\n| GPIO15 | DHT11 \"S\" (later) | white |\n| GPIO16 | push button \"S\" (later) | white |\n| GPIO18 | set-point needle servo (later, optional) | orange |\n| GPIO38 | on-board light, no wire | none |\n| GPIO8, 9, 10, 17 | spare | |\n\nThe bottom red rail is SERVO 5V: every servo's red wire goes there, every brown wire to a blue rail. Zones are 1 to 4, left to right from the judge's side; sensor 1 and fin 1 share a window. Label every wire with tape.\n\n## Servo power\n\n- **One servo:** feed the bottom red rail from board A's 5V pin.\n- **Four servos:** move that one feed wire to board B's 5V pin, with B on a second USB port or a phone charger, and wire B's G to a blue rail. Servo current then never passes through board A.\n- **Firmware:** start the servos one at a time, 400 ms apart; move a fin at most 6% per 200 ms; stop the pulses (`ledcWrite(pin, 0)`) to a fin that has been still for 2 seconds (no buzzing).\n- **Never connect:** the two red rails together; A's 5V to B's 5V; any 3V3 to any 5V; a servo's red wire to 3V3; a sensor's \"+\" to 5V. Only grounds are joined. Unplug both USB cables before moving a wire.\n\n## Control rule (each fin, every 200 ms)\n\n1. Average 16 `analogRead` values, convert to 0-100 using that sensor's stored dark and bright readings (works whichever way the module reads), then smooth: 0.7 old + 0.3 new.\n2. Target band 40 to 60. Inside it, do nothing.\n3. Above 60, close; below 40, open. Step 6% when more than 15 outside the band, otherwise 2%.\n4. After changing direction, wait 600 ms. Three reversals in 5 seconds: freeze for 3 seconds (state `hold`).\n5. At 0% or 100% and still outside: stop, report `high` or `low`.\n\nFin position is 0 (shut) to 100 (open), mapped onto that servo's own shut and open pulse (default 1000 to 2000 microseconds, duty 819 to 1638), so a crooked mount is fixed with `trim`, not glue.\n\n**Policies per zone:** `occ` holds the band (the power-on default, so the fins work with no laptop); `empty` shuts the fin; `man` holds the percent it is told (demo override and calibration).\n\n## Protocol (115200 baud, one line each)\n\nOut, once a second:\n\n`{\"t\":51234,\"light\":[52,47,91,8],\"raw\":[2100,1930,3650,410],\"fin\":[60,55,20,0],\"mode\":[\"occ\",\"occ\",\"occ\",\"empty\"],\"state\":[\"in\",\"in\",\"move\",\"shut\"],\"lo\":40,\"hi\":60,\"btn\":0,\"temp\":null,\"hum\":null,\"sp\":null}`\n\n`state` is one of in, move, low, high, hold, shut, man. Event lines carry an `ev` key: `{\"ev\":\"boot\",\"fw\":\"fins-1\",\"reason\":1}` (reason 9 = a power dip restarted the board), `{\"ev\":\"ack\",\"cmd\":\"mode 3 empty\"}`, `{\"ev\":\"err\",...}`, `{\"ev\":\"btn\",\"n\":1}`. The laptop skips any line that is not JSON.\n\nIn (lower case, newline at the end; zone 1 to 4 or `all`):\n\n| Command | Effect |\n|---|---|\n| `mode 3 empty` | set policy: occ, empty or man |\n| `fin 2 80` | manual, 80% open |\n| `band 40 60` | target band |\n| `cal dark`, `cal bright 2` | store current readings as 0 (all zones) or 100 (zone 2) |\n| `trim 1 1000 2000` | shut and open pulse in microseconds |\n| `sweep` | each fin opens and shuts in turn |\n| `save` | keep calibration, trim and band after power-off |\n| `rate 250`, `sp 25`, `led auto`, `ping` | report interval, set-point echo, light, link check |\n\n## Bring-up order (one sketch, grown step by step)\n\n0. Request the servos now. Upload a skeleton that prints the JSON line with nothing wired, so Joash has a real feed.\n1. One light sensor on GPIO4. Cover it, then torch it; write down both `raw` numbers.\n2. All four sensors. `cal dark`, then `cal bright` for each zone. Needs no servos.\n3. One servo on GPIO11, powered from A's 5V pin. `fin 1 0`, `fin 1 100`. A `boot` event here means a restart.\n4. One closed loop: card flap on the horn, sensor behind it, torch. Tune band and steps here.\n5. Four servos, power moved to board B. `sweep`, then `trim` each.\n6. Four loops with the torch. `save`.\n7. Joash's program sends `mode 3 empty` and fin 3 shuts.\n\n**Later, each on its own:**\n\n8. Push button on GPIO16 (\"approve\"; `btn` counts presses).\n9. On-board light: green all in band, amber moving, blue awaiting approval, red on `hold`.\n10. DHT11 on GPIO15 fills `temp` and `hum`.\n11. Needle servo on GPIO18 follows `sp`.",
+  "parts_and_requests": [
+   {
+    "item": "Micro servo, SG90 class, 180-degree positional type (not continuous rotation), with its bag of horns and screws",
+    "quantity": "6 (5 is fine; 4 is the minimum)",
+    "from_where": "Request from the organisers now",
+    "why": "4 fins, 1 spare because the plastic gears strip easily, 1 for an optional set-point needle. With only 2 or 3, build that many fins: one occupied and one empty zone still tells the story."
+   },
+   {
+    "item": "Hot glue gun and sticks",
+    "quantity": "1 gun, 3 sticks",
+    "from_where": "Request from the organisers (or the FabLab)",
+    "why": "Fixing servo bodies to the model and card fins to the servo horns. Tape works for the first tests."
+   },
+   {
+    "item": "Photoresistor (light sensor) module",
+    "quantity": "4, one from each hackpack",
+    "from_where": "The four 37-in-1 kits",
+    "why": "One behind each window. Each kit has only one."
+   },
+   {
+    "item": "Board A: the ESP32-S3 already working on COM4",
+    "quantity": "1",
+    "from_where": "Ethan's hackpack",
+    "why": "Runs the only program: reads the sensors, moves the fins, talks to the laptop."
+   },
+   {
+    "item": "Board B: any second ESP32-S3, left unprogrammed",
+    "quantity": "1",
+    "from_where": "A second hackpack",
+    "why": "Only its 5V and G pins are used, as a separate power feed for the four servos."
+   },
+   {
+    "item": "Micro-USB cable",
+    "quantity": "2",
+    "from_where": "Hackpacks",
+    "why": "One for board A (UART port, data), one to power board B from a second laptop port or a phone charger."
+   },
+   {
+    "item": "Breadboard",
+    "quantity": "1 (add a second beside it if the first is the short kind)",
+    "from_where": "Hackpack",
+    "why": "Holds board A and the three power rails: 3V3, servo 5V, ground."
+   },
+   {
+    "item": "Jumper wires, pin-to-pin (M-M)",
+    "quantity": "About 20",
+    "from_where": "Pooled from the four kits",
+    "why": "3 per servo (the servo plug is a socket) plus the rail feeds and the ground link to board B."
+   },
+   {
+    "item": "Jumper wires, socket-to-pin (M-F)",
+    "quantity": "About 18",
+    "from_where": "Pooled from the four kits",
+    "why": "3 per light sensor module, plus the button and DHT11 later. Also the fallback for reaching board pins if the breadboard has no free hole beside them."
+   },
+   {
+    "item": "Masking tape and a marker",
+    "quantity": "1 roll, 1 pen",
+    "from_where": "FabLab or organisers",
+    "why": "Label every wire (L1-L4, S1-S4) and both red rails (3V3, SERVO 5V). The coding agents cannot see the wiring."
+   },
+   {
+    "item": "Tissue, tracing or baking paper",
+    "quantity": "A few small squares",
+    "from_where": "FabLab or pantry",
+    "why": "A diffuser over each sensor so the light changes gradually as the fin turns, which stops the fin flapping."
+   },
+   {
+    "item": "Push button module and DHT11 module",
+    "quantity": "1 each",
+    "from_where": "Any kit",
+    "why": "Later extras: the approve button on GPIO16 and the room reading on GPIO15, both powered from 3V3."
+   },
+   {
+    "item": "Optional: capacitor of 470 to 1000 microfarads, or a 5V 2A supply",
+    "quantity": "1",
+    "from_where": "Ask the FabLab",
+    "why": "Smooths the servo power rail. Not required if board B powers the servos."
+   }
+  ],
+  "hours_estimate": "Ethan, board side, about 8 hours in total. Before lunch (11:30-12:00): request servos, upload the skeleton that prints the JSON line, 0.5 h. Light sensors, one then four, with calibration commands (steps 1-2): 1 h. One servo and one closed loop with a card flap (steps 3-4): 1.5 h. Four servos on the model, power from board B, trim, four loops (steps 5-6): 2 h, and this is where a beginner usually overruns. Round trip with Joash's program (step 7): 0.5 h. Extras: button 0.5 h, on-board light 0.25 h, DHT11 0.5 h, needle servo 0.75 h. Debugging reserve: 0.5 h. If servos arrive after 2pm, do the button, light and DHT11 while waiting. These hours do not include building the cardboard model.",
+  "risks": [
+   {
+    "risk": "Servos arrive late, or fewer than four are given.",
+    "mitigation": "Request them first. Steps 0-2 and the button, light and DHT11 extras need no servo. Keep the zone count as one constant in the sketch so 2 or 3 fins work unchanged."
+   },
+   {
+    "risk": "Servo current restarts the board.",
+    "mitigation": "Power four servos from board B's 5V pin, start them 400 ms apart, limit speed. The board prints a boot event on every start; reason 9 means a power dip."
+   },
+   {
+    "risk": "A fin flaps because the torch throws a sharp shadow across a tiny sensor.",
+    "mitigation": "Paper diffuser over each sensor, 2% small step, 600 ms pause on reversal, freeze after three reversals. Widen the band to 35-65 if needed."
+   },
+   {
+    "risk": "Torch light meant for one window reaches the neighbouring sensors, so fins do not look independent.",
+    "mitigation": "Card dividers between rooms and a short card tube or hood around each sensor. Check with test 6 before gluing."
+   },
+   {
+    "risk": "Booth lighting on Sunday differs from today's room.",
+    "mitigation": "Recalibrate at the booth with `cal dark` and `cal bright n`, then `save`. No upload needed."
+   },
+   {
+    "risk": "Opening the COM port from Python restarts the board, and an upload fails while Joash's program holds the port.",
+    "mitigation": "Joash's program waits 2 seconds after opening and ignores non-JSON lines. Close it before every upload. The fins re-home one at a time after a restart."
+   },
+   {
+    "risk": "A light sensor module reads backwards or is stuck at 0 or 4095; wires are too short to reach a window.",
+    "mitigation": "Calibration handles a reversed direction. If stuck, swap the S and - wires with USB unplugged. Keep the breadboard inside or directly under the model; kit wires are about 20 cm."
+   },
+   {
+    "risk": "Coding agents write servo or PWM code from older tutorials that does not compile on core 4.0.0.",
+    "mitigation": "Start from the compiled test sketch, put the core 4.0.0 note in the firmware folder's CLAUDE.md and AGENTS.md, and compile after every change."
+   }
+  ],
+  "verified": [
+   "Compile test passed (compile only, no upload, COM4 untouched): C:\\Users\\ethan\\AppData\\Local\\Temp\\claude\\28fd1c197c95d052\\dd86d4b8-dea1-44b4-9506-2d0e4c7ec595\\scratchpad\\fins_api_test\\fins_api_test.ino built for esp32:esp32:esp32s3 on core 4.0.0, 359,907 bytes (27% of program space).",
+   "That sketch uses ledcAttach(pin, 50, 14) on GPIO11-14, ledcWrite for position and ledcWrite(pin, 0) to stop pulses, analogRead on GPIO4-7, analogReadResolution(12), analogSetPinAttenuation(pin, ADC_11db), rgbLedWrite(38, r, g, b), esp_reset_reason(), Preferences, the DHT library, a button on INPUT_PULLUP, line commands and a one-second JSON line.",
+   "Core header esp32-hal-ledc.h: bool ledcAttach(uint8_t pin, uint32_t freq, uint8_t resolution) and bool ledcWrite(uint8_t pin, uint32_t duty); duty range is 0 to 2^resolution. The core's own ledcWrite_RGB example uses the same two calls.",
+   "ESP32-S3 limits in the installed files: 8 PWM (LEDC) channels and 14 bits maximum resolution, so 14 bits is the ceiling and five servos fit.",
+   "Core's AnalogRead example and esp32-hal-adc: analogRead returns 0-4095 by default with the widest input range (ADC_11db) already set.",
+   "The esp32s3 board definition names GPIO48 as the built-in light, so the sketch must write to pin 38 by number, not use RGB_BUILTIN.",
+   "Reset reason codes in the installed esp_system.h: power-on is 1, brownout (power dip) is 9.",
+   "Chosen pins avoid GPIO0, 3, 19, 20, 35-37, 38 and 43-46; light sensors are on GPIO4-7, inside the allowed analog range."
+  ],
+  "not_verified": [
+   "Nothing was run on a board. No servo is in hand, so servo movement, direction and the 1000-2000 microsecond range are untested.",
+   "Servo current figures (about 10 mA idle, 100-250 mA moving, about 650 mA stalled) are general knowledge for SG90-class servos, not measured, and the organisers' model is unknown.",
+   "Powering servos from a second board's 5V pin with grounds joined is standard practice but untested here; I did not check the board schematic for how much current that pin can pass.",
+   "Pin positions on the board (3V3 at the top of the left header, GPIO11-14 just above 5V and G at the bottom) are from memory of the Espressif pinout plus the workshop note; read the printed labels.",
+   "Whether the breadboard leaves a free hole beside each board pin, and the breadboard's size.",
+   "Which way the photoresistor module reads (the workshop notes say brighter is higher; many of these modules are the reverse). Calibration covers both.",
+   "The control numbers (band 40-60, steps 6% and 2%, 200 ms, 600 ms pause) are starting values to tune at step 4. The compiled sketch is a skeleton, not the full rule set.",
+   "That opening the port from Python restarts the board, and that `save` survives power-off: expected, not run."
+  ],
+  "open_questions": [
+   "How many servos will the organisers give, how soon, and are they 180-degree positional servos? The briefing said each hackpack had a micro servo; check the four boxes again before asking.",
+   "Is a second USB port free on Ethan's laptop for board B, or does someone have a phone charger with a micro-USB cable? A power bank may switch itself off at this low current.",
+   "Who builds the model? The fins should turn on a vertical axis (like a door) so they stay put when the servo pulses stop.",
+   "May pyserial be installed for Joash's laptop program? It needs Ethan's OK.",
+   "Does the FabLab have a large capacitor or a 5V supply to spare for the servo rail?"
+  ]
+ },
+ "design:demo-pitch": {
+  "summary": "The judge is handed a lit phone torch as \"the sun\", and the fin on whichever window they hit closes. Three beats follow in about three minutes. An ORDINARY WINDOW button gives a live open-versus-shaded light reading. A helper leaves the one camera-watched zone and its fins shut. The helper returns in a jacket and the judge presses APPROVE to move the set-point dial from 24 to 25. Limits are said before questions. Request 6 servos: 4 fins, 1 dial needle, 1 spare. I cut the camera to one zone with keyboard stand-ins, because passers-by behind the judge were the earlier plan's biggest risk. Nothing has been built or run; one compile-only test passed.",
+  "plan_markdown": "# Demo and pitch: \"Homeostasis, the living building\"\n\n**Line to repeat:** \"A building that shades itself window by window, and knows which rooms are empty.\"\n**Question the prototype answers:** does a fin that knows a room is empty let in less light than one that only follows the sun?\n\n## Booth layout\n- Fins 1-2 are the west wing, always treated as occupied. Fins 3-4 are the **east wing**, the only zone the camera watches.\n- One taped floor cross 1.2 m from the webcam, with a wall or board behind it, not the aisle.\n- Two buttons: **ORDINARY WINDOW** (hold: fins forced open) and **APPROVE**.\n- Screen in large text: four light bars, the rule in use, the dial, and one sentence such as \"East wing is empty. I'm closing its fins.\"\n\n## The 7 minutes\n| Time | What happens | Say | Reset |\n|---|---|---|---|\n| 0:00 | Ethan hands over a phone, torch on. The lit window's fin closes; the rest stay put. | \"This is the sun. Shine it on any window.\" | Phone back on its mark |\n| 0:10 | Judge keeps playing. | \"Your body holds its temperature without being told. This building does that with light: it senses, sees, decides and moves. Cooling is 40 to 60% of a Singapore building's energy.\" | |\n| 0:40 Beat 1 | Judge holds the torch on window 3 and holds ORDINARY WINDOW: the reading jumps. Release: it falls. | \"Same torch, same spot: X open, Y with the fin working. Sensor units, not lux.\" | Release |\n| 1:10 Beat 2 | Helper walks off the cross. After two matching frames (about 15 s) fins 3-4 shut; the reading falls to Z. | \"Nobody needs daylight in an empty room, so it blocks all of it. A light-follower can't know that.\" | Automatic |\n| 2:00 Beat 3 | Helper returns in the jacket. Fins reopen. Screen: \"1 of 1 in a jacket. Raise 24 to 25?\" Judge presses APPROVE; the needle moves. | \"A jacket indoors is a vote that the room is over-cooled. It proposes, a person approves. Go 25: about 10% of cooling energy per degree, the government's rule of thumb, not our measurement.\" | Jacket off, press R |\n| 3:10 | Limits, then the evidence card. | See below. | |\n| 3:50 | Close. | \"Buyer: the facilities manager of a glass-fronted campus or government building with motorised blinds. We add the brain. Next step: one west-facing SUTD room for two weeks on a sub-meter.\" | |\n| 4:20 | Questions until 7:00. Joash takes AI, Ethan hardware. | | |\n\n## Numbers\n- **Live:** one torch, one window, three readings: ordinary window, fin holding the comfort level, fin shut because the room is empty.\n- **Collect 7:00-7:45pm, handwritten on an A4 evidence card:**\n  1. Vision: N of 30 photos right (the demo jacket, long sleeves, people walking behind). Keep the wrong ones to show.\n  2. Light: the three readings, 10 repeats each, torch fixed 20 cm away. Median and range.\n  3. Head count: \"At 7pm, N of M people in this hall wore a jacket or hoodie.\"\n\n## Limits, said first (30 seconds)\n\"Four fins, not a facade. A torch, not the sun. Light is our stand-in for heat; we measured no heat and no energy. The dial is cardboard; no air-con is connected. A six-line rule table decides; AI sees people and jackets and explains. Frames go to a cloud model and only the counts are kept.\"\n\n## Hardest question per judge\n| Judge | Question | Honest answer |\n|---|---|---|\n| Suriya Varshan | \"Hobby servos outdoors? What if the camera is wrong?\" | The moving part already exists as motorised blinds; ours is the controller. Unsure means \"occupied\", so nobody sits in the dark. Camera off, the board still shades. |\n| Darryl Snow | \"Why not tinted film or a motion sensor? Who asked for this?\" | Film blocks daylight on cloudy days too. A motion sensor can miss people sitting still and can't see a jacket. We have not spoken to a facilities manager. Success is kWh on a sub-meter. |\n| Justyn Oh | \"An LED torch gives no heat. What does your reading prove?\" | Nothing about heat. It is a relative reading from a non-linear sensor, so we quote readings, not percentages. Proof needs a sunlit room and a thermometer. |\n| Bradley Camburn | \"Where does the model run, cost, accuracy? Why is this AI?\" | Cloud model, about X cents a frame, N of 30 right. Following light is a rule and we say so. AI does what a rule can't: see people and clothing. |\n| Franklin Anariba | \"Any energy saved? Shut fins mean lights on.\" | None measured. That is why only empty rooms shut fully and occupied rooms keep daylight. |\n\n## How it differs\n- **Real moving facades** (Al Bahar Towers, Abu Dhabi): sun-tracking software moves the shades in groups. Ours senses each window and knows whether the room is occupied. Say \"we have not seen this\", never \"first\".\n- **A light-following gadget:** beat 1 alone is exactly that. In beats 2 and 3 the same sunlight gets a different answer depending on who is in the room.\n\n## Must exist by 9pm\n1. Fins follow the torch for 20 sweeps with no restart (by 3pm).\n2. ORDINARY WINDOW button and the three-reading panel.\n3. Camera zone with the two-frame rule, plus keys 2, J and R as manual stand-ins.\n4. APPROVE button and dial.\n5. A \"calibrate to this room's light\" command.\n6. Evidence card, limits card, camera sign.\n7. Two timed run-throughs: hotspot off, then one fin unplugged.\n\nFallbacks, helper jobs and the backup video are in the risks list.",
+  "parts_and_requests": [
+   {
+    "item": "Micro servos (SG90 class), with their plastic arms and screws",
+    "quantity": "6 (accept 4 as the minimum)",
+    "from_where": "Organisers, on request, with a sketch of the model in hand",
+    "why": "4 fins, 1 needle for the set-point dial, 1 spare. If they cap it at 4, the dial is drawn on the screen and beat 3 still works, but there is no spare."
+   },
+   {
+    "item": "Hot glue gun and glue sticks",
+    "quantity": "1 gun, 3 sticks",
+    "from_where": "Organisers, on request (or use it at the FabLab before 5:30pm)",
+    "why": "Fixes fins to servo arms and servos to the model. Everything must survive being carried to the Campus Centre on Sunday."
+   },
+   {
+    "item": "Push button modules",
+    "quantity": "2 of the 4 in the hackpacks",
+    "from_where": "Hackpacks",
+    "why": "ORDINARY WINDOW (suggested GPIO15) gives the live number. APPROVE (suggested GPIO16) shows a person stays in charge. Use other free pins if the board plan already uses these."
+   },
+   {
+    "item": "Photoresistor (light sensor) modules",
+    "quantity": "4, one from each hackpack",
+    "from_where": "Hackpacks",
+    "why": "One behind each window. The fourth window needs the fourth hackpack's sensor."
+   },
+   {
+    "item": "Black tape or short black straws, about 2 cm long",
+    "quantity": "4 tubes",
+    "from_where": "FabLab or organisers",
+    "why": "A tube around each light sensor so it sees only light coming through its own window. The booth may be much brighter than the hacking room."
+   },
+   {
+    "item": "One phone kept as 'the sun'",
+    "quantity": "1, with a paper sun taped on the back",
+    "from_where": "A team member's phone",
+    "why": "Handed to the judge with the torch already on. Use the same phone for tonight's measurements and for judging, because torches differ in brightness."
+   },
+   {
+    "item": "The demo jacket",
+    "quantity": "1, bright and bulky, already in the room today",
+    "from_where": "Ethan or Joash",
+    "why": "The 30-photo test and Sunday's demo must use the same jacket, worn over the event T-shirt. Whoever owns it brings it on Sunday."
+   },
+   {
+    "item": "Second board flashed with the same program",
+    "quantity": "1",
+    "from_where": "A second hackpack",
+    "why": "A ready spare. Test it tonight on Joash's laptop, where it will get its own COM number."
+   },
+   {
+    "item": "Second laptop",
+    "quantity": "1",
+    "from_where": "Joash's",
+    "why": "Holds the backup video and the spare board, and takes over if the first laptop's app crashes."
+   },
+   {
+    "item": "Coloured or masking tape",
+    "quantity": "1 roll",
+    "from_where": "Organisers or FabLab",
+    "why": "The floor cross, the torch's parking spot, window labels 1 to 4, and taping the model to its base."
+   },
+   {
+    "item": "A4 paper and a thick marker",
+    "quantity": "5 sheets",
+    "from_where": "Organisers",
+    "why": "Evidence card, limits card, the camera sign ('This camera counts people and jackets. No images are kept. Frames go to a cloud AI model in this prototype.') and two helper cue cards."
+   },
+   {
+    "item": "Plain board or flattened cardboard as a backdrop",
+    "quantity": "1, about 1 m wide, only if the booth has no wall behind the cross",
+    "from_where": "FabLab cardboard",
+    "why": "Stops the camera counting people in the aisle as occupants of the east wing."
+   },
+   {
+    "item": "Rigid base, about 60 x 40 cm",
+    "quantity": "1",
+    "from_where": "FabLab plywood offcut or doubled cardboard",
+    "why": "Model, board and buttons taped to one base, so nothing is rewired during the 30-minute booth setup."
+   },
+   {
+    "item": "Phone stopwatch",
+    "quantity": "1",
+    "from_where": "Helper 2's phone",
+    "why": "Timekeeping at the booth, and it sits in shot in the backup video to show the take is uncut."
+   }
+  ],
+  "hours_estimate": "Demo and pitch work only, on top of the core build (fins, page, vision). About 5.5 to 7 person-hours of the 16 available.\n\n- 11:30am-12:00: sketch the model, request 6 servos and hot glue, send the organisers the open questions. 30 min, Ethan.\n- Demo hooks on the board, after the fins work (about 3pm): two buttons, hold-open, the calibrate command, the dial needle. 1 to 1.5 h, Ethan.\n- Demo panel on the page: three-reading panel, highlighted rule, propose-and-approve flow, keys 2, J and R, large-text sentence. 1.5 to 2.5 h, Joash.\n- Booth light check: carry the laptop, board, one light sensor and the torch phone to the Campus Centre between 2pm and 4pm (judging is at the same time of day). 20 min, one person.\n- 5pm: rough end-to-end run and a first backup video in one phone take. 15 min, both.\n- 6pm hard stop on live camera work. If it is not reliable, Sunday uses the keyboard stand-ins.\n- 7:00-7:45pm: collect the three numbers and write the cards. 45 min, both.\n- 7:45-8:45pm: two timed 7-minute run-throughs (hotspot off; one fin unplugged). 1 h, both.\n- 8:45-9:00pm: clean backup video, then freeze.\n- Optional, only if everything above is done by 7pm: five pre-recorded voice lines. 30 to 60 min.\n- Sunday: helper drill 1:00-1:10pm, calibrate and three camera test frames by 1:20pm, one full run at 1:20pm. A finals talk (5 minutes plus 2 of questions) needs 30 to 45 min on Sunday morning.",
+  "risks": [
+   {
+    "risk": "The camera fails at the booth: no internet, no key, wrong counts, or people walking behind the cross.",
+    "mitigation": "Fallback demo. Joash presses 2 (east wing empty or occupied) and J (jacket seen). The screen shows a red banner, 'CAMERA OFFLINE: a person is standing in for the eyes', and Ethan says so. Beat 1 and the live number need no camera. Then show the evidence card and the camera section of the backup video. Tonight's hotspot-off run-through rehearses exactly this."
+   },
+   {
+    "risk": "A servo dies or jitters, or the board restarts when fins move.",
+    "mitigation": "Put the two best servos on fins 3 and 4, where beats 2 and 3 happen. Keep the spare servo with its arm and fin already glued on and its plug labelled, and swap only between judges. Mid-demo, say 'window 2's motor has failed; the other three carry on by themselves'. If the board restarts, move one fin at a time and slowly. Last resort: fins drawn on screen from the live light readings, plus the backup video."
+   },
+   {
+    "risk": "The booth is far brighter than the hacking room, so the torch barely changes the readings.",
+    "mitigation": "Tube around each sensor, a roof and back on the model, and the calibrate command run at 1:00pm setup. Check the Campus Centre light this afternoon. Turn the model's windows away from real windows."
+   },
+   {
+    "risk": "The comfort reading and the shut reading come out almost the same, so beat 2's number is weak.",
+    "mitigation": "Find out at 3pm, not at 7pm. Set the comfort level clearly above the fully shut level and seal light leaks round the fins with tape. If they still overlap, quote only open against shut and let the visible snap shut carry beat 2."
+   },
+   {
+    "risk": "The 15-second camera wait feels dead, or the demo runs past 4:20 and squeezes out questions.",
+    "mitigation": "Talk through the wait with the beat's line and show 'frame 1 of 2 agrees' on screen. Helper 2 signals at 3:00 and 6:30. If behind at 3:00, skip the close and go straight to the limits."
+   },
+   {
+    "risk": "The helpers arrive at 1pm on Sunday having never seen it, and judges may question anyone.",
+    "mitigation": "Helper 1 is the occupant: stands on the cross, leaves and returns in the jacket on Ethan's nod. Helper 2 is stage manager: stopwatch, keeps the space behind the cross clear, resets (phone to its mark, jacket off, R), holds the backup video. Send both the video tonight. Each gets a cue card with the one-line pitch, what the AI does and the limits. Drill twice at 1:00pm."
+   },
+   {
+    "risk": "The whole live demo fails, or Devpost needs a video.",
+    "mitigation": "Backup video: one uncut take under 2 minutes with the fins, the screen and the helper in the same shot and a phone stopwatch visible. It shows the torch moving across all four windows, the ORDINARY WINDOW reading, the helper leaving and the fins shutting, the jacket, the APPROVE press and the needle, then the limits card. Rough take at 5pm, clean take at 8:45pm, copies on both laptops and one phone."
+   },
+   {
+    "risk": "Overclaiming under pressure: a percentage of energy saved, 'first in the world', or a room temperature.",
+    "mitigation": "Only three kinds of number are spoken: live sensor readings, the counts on the evidence card, and the two published figures with their sources. The limits card stays on the table facing the judge."
+   }
+  ],
+  "verified": [
+   "Compile-only test passed on core 4.0.0 for esp32:esp32:esp32s3 (no upload, COM4 untouched): five ledcAttach(pin, 50, 14) servo outputs, four analogReadMilliVolts inputs on GPIO4-7, two INPUT_PULLUP buttons, rgbLedWrite(38, ...) and serial commands in one sketch. 332,087 bytes, 25% of program space. Sketch: C:\\Users\\ethan\\AppData\\Local\\Temp\\claude\\28fd1c197c95d052\\dd86d4b8-dea1-44b4-9506-2d0e4c7ec595\\scratchpad\\demo_api_check\\demo_api_check.ino",
+   "'Cooling accounts for 40 to 60% of building energy consumption' is BCA's own sentence, in its 30 July 2026 release on the Design Prototyping for Decarbonisation study (fetched today): https://www1.bca.gov.sg/resources/newsroom/new-bca-study-confirms-80--energy-efficiency-target-is-within-reach-for-singapore-s-built-environment-sector/ . This number is new today; it is not in the research file.",
+   "Go 25 (each degree warmer saves about 10% of cooling energy, MSE, 8 Apr 2026) is in the research file and its raw results. That is the research-file number used in beat 3.",
+   "Al Bahar Towers: 1,049 shading units per tower, grouped in sectors and driven by sun-tracking software, per the architects' page and Designboom (web search today): https://www.ahr.co.uk/projects/al-bahr-towers and https://www.designboom.com/architecture/aedas-clads-al-bahr-towers-with-dynamic-shading-device-02-13-2014/ . The '50% less solar gain' figure is the designers' claim, not a measurement, so the script does not quote it.",
+   "The raw research says the photoresistor gives relative brightness (0-4095), not lux, and that a black tube or tape works as a light shield. That is why the script says 'sensor units' and quotes readings, not percentages.",
+   "Judge profiles, the 7-minute limit, the three criteria, booth setup at 1:00-1:30pm at the Campus Centre, and the rule that at least 3 of 4 members attend all come from the research file and WTH 2026 Notes.md.",
+   "Neither raw results file contains any research on facades, shading or blinds (searched both, no hits). The 'how it differs' section therefore rests on today's web check and general knowledge, not on the team's earlier research."
+  ],
+  "not_verified": [
+   "Nothing was built, wired or run. Every timing in the script (fin reacts in about a second, camera decides in about 15 seconds, beats fit in 3 minutes) is an estimate until the 7:45pm run-throughs.",
+   "Whether a vision model reliably sees one person and one jacket on the cross at the real booth. X cents per frame and N of 30 are blanks to fill tonight.",
+   "Booth conditions: table size, power socket, whether there is a wall behind the cross, and how bright the Campus Centre is at 1:30pm.",
+   "Which way the light sensor's reading moves with more light, and whether the open, comfort and shut readings come out clearly apart. The live number depends on this.",
+   "Whether five servos on one board's 5V pin run without restarting it. The compile test says nothing about power.",
+   "How commercial automated blinds decide. One search could not confirm it, so the script names no blind product. 'A motion sensor can miss people sitting still' and 'an LED torch gives almost no heat' are general knowledge, not checked today.",
+   "Servo supply. WTH 2026 Notes.md (from the briefing) says each hackpack includes a micro servo, while you say servos are on request. Look in all four boxes once more before asking.",
+   "Nobody has spoken to a facilities manager, and the cost per window is not researched. The script says so and gives no cost figure."
+  ],
+  "open_questions": [
+   "Organisers: how many servos can one team have, and do they come with the plastic arms and screws?",
+   "Organisers: at the booth, what is the table size, is there a power socket, is there a wall or panel behind us, and can we choose which way we face?",
+   "Organisers: may we point a webcam at the booth and send frames to a cloud AI model if a sign says so and no images are kept?",
+   "Ethan: which AI will look at the photos? It sets the cost-per-frame answer and whether frames leave the laptop. Decide by lunch.",
+   "Organisers: do the top 3 per theme go to the finals, or only the top 1? Does Devpost require a video, and how long may it be?",
+   "If only 4 servos are granted: is an on-screen dial acceptable, or should one board's on-board light also change colour when the set-point is approved?"
+  ]
+ },
+ "design:laptop-ai": {
+  "summary": "One Python program (Flask) owns the board's port, serves one full-screen page and calls the AI. Joash builds it against a fake board from the first minute. The model building is treated as two rooms of two windows each, and two taped floor marks stand for the rooms. Every 4 seconds a cloud vision model gets two shrunk half-frames and returns six numbers. A six-row rule table decides; the AI only rewords one sentence, with stored sentences as the fallback. The live number comes from a 6-second with-and-without test of the fins. Everything except clothes-reading works offline. Request 5 servos. It needs two installs, an AI key and about 7.5 hours, which leaves no slack.",
+  "plan_markdown": "## One program, six files\n\n`python app.py` is the only thing running: it owns the COM port, serves `http://localhost:5000` and calls the AI. The page polls `/state` four times a second; nothing loads from the internet.\n\n- `config.py`: port (`\"fake\"` or `\"COM4\"`), model name, timings.\n- `board.py`: the only code touching the port. A fake version and a real (pyserial) version give the same lines.\n- `brain.py`: the rule table.\n- `ai.py`: the two AI calls.\n- `app.py`: Flask routes `/`, `/state`, `/frame`, `/key`; the with/without test.\n- `templates/index.html`: screen, camera, keys, sound.\n\n**Contract with the board** (my proposal; agree it with Ethan first):\n- Board to laptop, 5 lines a second: `D,l0,l1,l2,l3,a0,a1,a2,a3` (raw light 0-4095; fin angle 0 shut to 90 open), and `BTN` when the button is pressed.\n- Laptop to board, every second: `M,AASS` (per window: A hold the light at its target, S shut, O open) and `T,t0,t1,t2,t3` (targets).\n- No `M` for 5 seconds: the board returns to all A, so the torch demo never needs the laptop.\n\n## Zones: two rooms, two windows each\n\nWindows 0-1 are Room A, 2-3 are Room B; all four fins still follow the torch separately. The rooms are two taped floor marks, 70 cm apart, 1.2 m from the laptop. A person is wider than a quarter of the camera's view, so four camera zones would blur.\n\n## The eyes\n\n**Use a cloud vision model:** it reads people and jackets on strangers, but needs a key and internet. The free in-browser choice, MediaPipe Object Detector (EfficientDet-Lite0), finds people offline but has no jacket class: half the job, stretch only.\n\nEvery 4 seconds the browser cuts the frame into left and right halves, shrinks each to a 384 px wide JPEG and posts both, so the model never judges left from right.\n\n```python\nimg = lambda d: {\"type\":\"image\",\"source\":{\"type\":\"base64\",\"media_type\":\"image/jpeg\",\"data\":d}}\nclient.messages.create(\n  model=config.EYES_MODEL, max_tokens=2000,\n  output_config={\"effort\":\"low\",\"format\":{\"type\":\"json_schema\",\"schema\":SCHEMA}},\n  messages=[{\"role\":\"user\",\"content\":[\n    {\"type\":\"text\",\"text\":\"Image 1 is Room A. Image 2 is Room B.\"},\n    img(a), img(b), {\"type\":\"text\",\"text\":PROMPT}]}])\n```\n\n`EYES_MODEL` starts as `claude-opus-5-5`; run the test photos through `claude-haiku-5-5` too (far cheaper).\n\n`PROMPT`: \"Count only people standing close: head visible and at least half the image height. Ignore anyone smaller, further back or walking past. jackets = how many of those people wear a jacket, hoodie, cardigan, blazer or coat. A shirt alone, or a jacket carried, does not count. If you cannot tell, set unsure true.\"\n\nReply: `{\"a_people\":1,\"a_jackets\":1,\"a_unsure\":false,\"b_people\":0,\"b_jackets\":0,\"b_unsure\":false}`\n\nA late (8 s), failed or refused reply counts as unsure. **Passers-by:** the size rule; one look makes a room occupied, but \"empty\" and \"jacket\" need two matching looks; Space freezes the eyes; teammates stand behind the laptop. No frame is saved.\n\n## The brain\n\nRows 1-3 run per room; rows 4-6 once for the building.\n\n|#|Sees|Fins|Set-point|\n|---|---|---|---|\n|1|No fresh look for 20 s, or unsure|Hold comfort band|No change|\n|2|Room empty|Shut|No change|\n|3|Room occupied|Hold light at 40-60|No change|\n|4|Jackets on at least half the people; nothing pending; total under +2|As 3|Suggest +1 °C, wait|\n|5|Button (or A) within 30 s|As 3|+1 °C, time logged; 60 s rest|\n|6|D, or no answer|As 3|No change; 60 s rest|\n\nThe language model's one live job: rewording the decision sentence with the current numbers. A hand-checked sentence per situation (about 15, in `sentences.json`) shows at once; the AI version replaces it only if it arrives within 4 seconds, is under 30 words and adds no numbers.\n\n## The screen\n\n- Top: the decision sentence, letters about 1 cm tall.\n- Middle: two room cards with people and jacket counts, each holding two window tiles: a fin drawn at its real angle, and a 0-100 light bar with a comfort band and a ghost mark for \"without fins\".\n- Right: the measured number, and the set-point card (\"+1 °C suggested: press the button\"; \"about 10% of cooling energy per degree: rule of thumb, not measured\").\n- Corner: small camera view labelled \"No images stored. Two shrunk frames go to a cloud model; six numbers come back\"; Board and Eyes status dots.\n- Left off: graphs, raw readings, temperatures, energy or dollar tallies, chat box, settings.\n\n## The measured number\n\nLight index = 100×(raw−dark)/(bright−dark) per window, set once at the booth (hand over the window; then torch on a taped \"sun spot\", fin open). Press T with the torch still: fins open 2 s, shut 2 s, back to the rules 2 s. The middle reading of each step goes into `tests.csv`.\n\n- Empty room: direct light blocked = 100×(open−now)/open.\n- Occupied room: \"held at 52; 91 without fins\".\n\nCall it a sensor index: not lux, not heat.\n\n## Voice: 8 recorded lines\n\nHello; room empty, fins shut; someone's here, opening for daylight; I see a jacket, may I raise the set-point; approved; declined; can't see, so every room counts as occupied; test done.\n\n## With no internet\n\nEverything except clothes-reading and the reworded sentence. Keys 1 2 (occupied) and Q W (jacket) stand in for the camera, badged \"MANUAL\".\n\n## First hour (Joash)\n\nInstalls, each with Ethan's OK: `pyserial`, `anthropic`.\n\n1. Check Python and Flask on his laptop; agree the contract.\n2. Agent builds the fake `board.py`, `app.py` and the page with four live tiles.\n3. Add `brain.py` and the keys. Checkpoint: pressing 2 shuts Room B's fake fins and changes the sentence. At 1pm: one phone photo through `ai.py` with the real key.",
+  "parts_and_requests": [
+   {
+    "item": "Micro servos (SG90 class)",
+    "quantity": "5",
+    "from_where": "Organisers, on request",
+    "why": "One per fin (4) plus one spare, because a dead or stripped servo cannot be replaced today. The set-point is shown on the screen, so it needs no servo."
+   },
+   {
+    "item": "Hot glue gun and glue sticks",
+    "quantity": "1 gun, 2 sticks",
+    "from_where": "Organisers, on request",
+    "why": "Fixing fins to servo arms and light sensors behind the windows. The laptop side needs none."
+   },
+   {
+    "item": "AI key that accepts photos (Claude API)",
+    "quantity": "1 key, sorted before 1pm",
+    "from_where": "Ethan: claim the Claude Max API credit (the Console link cannot be changed later) or buy about US$5-10 of credit",
+    "why": "The eyes and the reworded sentence. Store it as a Windows environment variable called ANTHROPIC_API_KEY, not as a file in the OneDrive folder."
+   },
+   {
+    "item": "pyserial (Python package, version 3.5)",
+    "quantity": "1 install",
+    "from_where": "pip install pyserial, with Ethan's OK",
+    "why": "Lets the Python program read and write the board's COM port. Not needed while the fake board is in use."
+   },
+   {
+    "item": "anthropic (Python package)",
+    "quantity": "1 install",
+    "from_where": "pip install anthropic, with Ethan's OK",
+    "why": "The official library for the vision call and the sentence call. Nothing else is needed: no OpenCV, PyTorch or Node."
+   },
+   {
+    "item": "Push button module",
+    "quantity": "1",
+    "from_where": "Hackpack sensor kit",
+    "why": "The physical 'approve' button. The board prints BTN when it is pressed and the laptop logs the time. Keyboard A does the same job if the button is not wired."
+   },
+   {
+    "item": "Masking or coloured tape",
+    "quantity": "1 roll",
+    "from_where": "FabLab or organisers",
+    "why": "Two floor marks for Room A and Room B (70 cm apart, 1.2 m from the laptop) and the 'sun spot' where the torch is held for calibration."
+   },
+   {
+    "item": "Bulky, bright hoodie or jacket",
+    "quantity": "1 today, a second on Sunday morning",
+    "from_where": "A teammate's own today; a spare from home on Sunday",
+    "why": "The prop a judge puts on. A thin dark layer is the hardest case for the camera."
+   },
+   {
+    "item": "Test photos of the team",
+    "quantity": "About 30",
+    "from_where": "Taken with the laptop webcam at the marks",
+    "why": "With and without a jacket, long sleeves, someone walking behind. Gives an honest right-and-wrong count to show judges and decides between the two models."
+   },
+   {
+    "item": "Voice lines as MP3 files",
+    "quantity": "8",
+    "from_where": "Ethan's ElevenLabs Creator account",
+    "why": "Played by the page with no internet. Ethan can record them while waiting for servos."
+   },
+   {
+    "item": "Phone hotspot",
+    "quantity": "1 phone",
+    "from_where": "Team",
+    "why": "Backup internet for the vision call if SUTD_Guest drops at the booth."
+   },
+   {
+    "item": "Small speaker",
+    "quantity": "1",
+    "from_where": "From home, Sunday morning",
+    "why": "The hall will be noisy and laptop speakers are weak. Every spoken line is also on screen, so this is optional."
+   }
+  ],
+  "hours_estimate": "Joash, laptop side: about 7.5 hours against about 7.5 available, so no slack. (1) Skeleton on the fake board, with the page, four window tiles and fake readings: 1.5 h (11:30-12:00 and 1:00-2:00). (2) Rule table, manual keys and stored sentences: 0.75 h (2:00-2:45). (3) With-and-without test and the measured number: 0.75 h (2:45-3:30). (4) Plugging into the real board: 0.5-0.75 h (3:30-4:15, or whenever Ethan's fins hold the light on their own). (5) Eyes: camera capture, cloud call, two-look rule and the 30-photo test: 1.75-2 h (4:15-6:00, hard stop at 6:00). (6) After dinner: reworded sentence 0.5 h, voice in the page 0.5 h, two full run-throughs (one with Wi-Fi off) and a backup video 1 h. Ethan, in gaps while waiting for servos: AI key before 1pm (0.25 h) and recording the 8 voice lines (0.5 h). If late, cut in this order: the reworded sentence, then voice, then the camera for one room only. Never cut the measured number or the manual keys.",
+  "risks": [
+   {
+    "risk": "People walking behind the judge get counted, so rooms flicker between empty and occupied.",
+    "mitigation": "The prompt counts only people at least half the image height. 'Empty' and 'jacket' need two matching looks. Space freezes the eyes. Teammates stand behind the laptop. Include passers-by in the 30 test photos, and re-test at the real booth on Sunday at 1pm because the background will differ."
+   },
+   {
+    "risk": "The cloud look is slow or the internet drops, so the fins react late to a person.",
+    "mitigation": "One look is enough to open a room. Calls time out after 8 seconds and count as 'unsure', which treats the room as occupied. Say 'within about fifteen seconds' in the pitch. Keys 1, 2, Q and W take over, shown as MANUAL. Test over the phone hotspot today."
+   },
+   {
+    "risk": "The model misreads clothing (cardigan, long sleeves, a jacket held in the hand).",
+    "mitigation": "Run the 30-photo test and show the wrong ones. A jacket only produces a suggestion; a person approves each +1 step, and the total is capped at +2."
+   },
+   {
+    "risk": "The laptop side has about 7.5 hours of work in 7.5 hours.",
+    "mitigation": "Build on the fake board from the first minute. Hard stop on camera work at 6pm. Agreed cut order: reworded sentence, then voice, then camera for one room. The manual keys make a complete demo without the camera."
+   },
+   {
+    "risk": "COM port clashes: an upload fails because the app holds the port, the app fails because another tool holds it, or opening the port restarts the board.",
+    "mitigation": "Only board.py opens the port. Stop the app with Ctrl+C before every upload. Wait 2 seconds after opening and ignore any line that does not start with D or BTN."
+   },
+   {
+    "risk": "A servo pulls enough current to restart the board mid-demo.",
+    "mitigation": "The laptop re-sends the mode line every second, so the board is back in the right state within a second of restarting. The page shows a red 'Board' dot after 3 seconds of silence and reconnects by itself."
+   },
+   {
+    "risk": "A judge with a physics background challenges '76% of light blocked', because a photoresistor does not respond in a straight line.",
+    "mitigation": "Call it a sensor index, show the open, shut and now readings side by side, and say first that it is not lux and not heat. Calibrate each window at the booth."
+   },
+   {
+    "risk": "Cost. My estimate is about 1 US cent per look on claude-opus-5-5, roughly US$8 an hour at one look every 4 seconds, which does not fit 'a few dollars'.",
+    "mitigation": "Ethan chooses the model after the 30-photo test: claude-haiku-5-5 is about 40 times cheaper per token. Key E turns the eyes off when no judge is at the booth. With the US$100 claimed credit either model fits."
+   }
+  ],
+  "verified": [
+   "On Ethan's laptop: Python 3.12.7 (Anaconda) with Flask 3.0.3, Pillow 10.4.0, numpy, requests and pydantic present; pyserial, anthropic, OpenCV and PyTorch absent (checked by import at about 11:30am).",
+   "SUTD_Guest reaches the Claude API: api.anthropic.com answered in 0.35 seconds with 'no key' (HTTP 401), so it is not blocked. PyPI and the jsDelivr file host are also reachable.",
+   "Newest versions on PyPI: pyserial 3.5 and anthropic 2.14.0 (looked up, not installed).",
+   "The laptop has a working webcam ('USB2.0 FHD UVC WebCam'), a 2880 x 1800 screen, and both Chrome and Edge.",
+   "Windows lists COM3, COM4 and COM7. I listed the names only and did not open COM4.",
+   "No ANTHROPIC_API_KEY is set on this laptop, so the key is still to be sorted.",
+   "The request shape (image blocks, output_config with effort and a JSON schema), the model names and the prices come from the Claude API reference bundled with Claude Code, dated 3 Nov 2026. Read, not run.",
+   "The light-index formula gives sensible 0-100 values whichever way the sensor's raw number runs (checked with a three-line calculation)."
+  ],
+  "not_verified": [
+   "No AI call was made, because there is no key yet. Speed per look, accuracy on jackets and cost per look are all estimates.",
+   "The reference I read documents version 1.x of the anthropic library; PyPI now offers 2.14.0. The call may need small changes. The 1pm single-photo test settles it.",
+   "Joash's laptop: whether it has Python and Flask, and whether it or Ethan's is the demo laptop.",
+   "The webcam's width of view. I assumed about 60 degrees, giving about 1.4 m across at 1.2 m. Stand on the marks and check each person lands in the correct half; if left and right are swapped, flip one setting.",
+   "The serial line format is my proposal and must match the board-side plan. Whether opening COM4 from Python restarts the board was not tested.",
+   "Starting values that need tuning on the real model: comfort band 40-60, 2-second test steps, 4-second look interval, 20-second stale limit.",
+   "In-browser models, from my own knowledge and not tested today: EfficientDet-Lite0 has a 'person' class but no clothing class.",
+   "The page needs one click on a Start button before the browser allows the camera and sound. This is standard browser behaviour, not tested here."
+  ],
+  "open_questions": [
+   "Which model for the eyes? claude-opus-5-5 is the standard choice at roughly 1 US cent a look; claude-haiku-5-5 is about 40 times cheaper per token and likely faster. Ethan decides after both see the 30 test photos.",
+   "How will Ethan get the key: claim the Claude Max API credit (the Console link is permanent) or pay about US$5-10? It is needed by 1pm.",
+   "Which laptop runs the demo? It must have the board plugged in, the camera and the app. Ethan's is verified; Joash's is unknown.",
+   "Is 'two rooms with two windows each' acceptable for the model building? If the building is designed as four separate rooms, the camera still only gives two reliable zones.",
+   "Can the organisers lend four more light sensors? One unshaded sensor beside each window would give a live 'without fins' reading with no test sequence. Optional, and extra board work.",
+   "At the booth: is there a power socket, and can the table be turned so the camera faces a wall or poster instead of the aisle?"
+  ]
+ },
+ "design:physical-model": {
+  "summary": "Build a 380 mm wide cardboard block on an A3 base: a blank ground floor with four closed rooms above. Each window gets a flat \"eyelid\" blade glued flat onto a servo horn, sweeping 90 degrees across the window. Each room's light sensor faces down at the white floor, so it reads the room's glow and not the torch. Request 6 servos (4 blades, 1 set-point dial, 1 spare; 4 is the minimum). Start in cardboard; laser-cut only the front wall and blades if the FabLab can return them by 3:30pm. Skip the twin room and use an \"ordinary building\" button instead. Realistic timing: one bay reacting to the torch by 2:30pm, all four by about 4:45pm.",
+  "plan_markdown": "## Decision: four \"eyelid\" blades\nEach servo sits behind the front wall with its shaft poking forwards. A flat blade is glued flat onto the servo horn and sweeps across the window like an eyelid. This beats a tilting louvre: a flat glue joint, no folds or hinges, and light falls smoothly as the blade closes wherever the torch is. Pitch line: \"shine a light in its eye and it squints.\"\n\n## Layout\n- **Base:** 420 x 297 mm. Front 70 mm is an apron (sun-path label, button), then the building, then board and breadboard behind.\n- **Building:** 380 wide, 68 deep, 130 tall. Blank ground floor (0-75 mm) where open blades park; four closed rooms above (75-130 mm). Bays 1-2 = Zone A (orange), 3-4 = Zone B (blue).\n- **Back wall** rises to 200 mm as a billboard: title, zone labels, optional set-point dial.\n- **Judge** stands in front, sweeping the torch left to right 10-30 cm from the windows. **Laptop** beside the model, angled at the judge. Two floor marks 1 m back, 80 cm apart, taped orange and blue.\n\n## Dimensions (mm; seen from the front, origin bottom-left)\n| Part | Size and cut-outs |\n|---|---|\n| Front wall | 380 x 130. Windows 35 x 40, left edges x = 37.5, 127.5, 217.5, 307.5; y 75-115. Servo holes 23 x 12.5, left edges x = 24.5, 114.5, 204.5, 294.5; y 56.75-69.25 |\n| Back wall | 380 x 200. Bottom notch 320 x 55 (x 30-350). Sensor holes 10 x 5 centred x = 55, 145, 235, 325; y = 117 |\n| End walls (2) | 60 x 130 |\n| Room floor | (380 minus two thicknesses) x 60, top face at 75 |\n| Dividers (3) | 60 x 55, centred x = 100, 190, 280 |\n| Roof lid | 380 x 80, lift-off, overhangs the front by 15 |\n| Blades (cut 6) | 57 x 67; 6 mm hole 7 in from the bottom-left corner; 10 mm corner cut top-right |\n| Base | 420 x 297: two cardboard layers, ribs crossed, or a 6 mm offcut |\n\nThe shaft sits 6 mm from the left end of its hole (pivot height y = 63).\n\n## Fin mechanism\n1. Push the servo in from behind until its tabs touch the wall; glue the tabs. The rectangular hole stops twisting.\n2. Glue the single-arm horn to the blade **off the servo**, arm pointing into the blade.\n3. Run a \"centre\" sketch (1.5 ms pulse), press the blade on at 45 degrees, fit the horn screw through the hole.\n4. Jog to find each blade's open and shut numbers; firmware never passes them.\n\nSwing is 90 degrees. By calculation: shut for the first 15 degrees, then opens smoothly to 100%; 11 mm clear of the next blade, 12 mm above the base.\n\n## Light sensor\n- Each room is a closed box lined with white paper; the window is the only opening.\n- The sensor pokes forward from the top of the back wall, its head bent to face **down at the floor**, with a tape visor in front. It reads the room's glow, never the torch itself, so readings change smoothly from wide torch angles.\n- Jumpers pass out through the hole; seal with glue.\n\n## Materials\nStart in **cardboard now**. Laser-cut only the front wall and six blades in 3 mm plywood, if the FabLab can return them by 3:30pm (file in by 2pm). The front wall goes on last, so either version fits.\n\n## Electronics on the base\n- Breadboard glued by its corners, centred 20 mm behind the building; a second breadboard as power strip. USB ports face right, 100 mm inside the base edge; cable looped under two tape bridges.\n- Servo leads run through the ground floor and out of the notch. Tape every plug joint; label every wire.\n- Shake-test it running; carry with blades shut and a cardboard guard over the front.\n\n## Making the inside readable\n- Honest readings need closed rooms, so no cutaway. White rooms glow through the windows; lift the lid to show sensors.\n- Bright blades on a white wall, big labels (A1, A2, B1, B2), a 35 mm figure outside.\n- **No twin room:** there are only four light sensors, and a torch cannot light two rooms equally. Instead a button, \"ordinary building\": hold it and all blades open; release and they manage. Same sensor, seconds apart.\n\n## Servos: request 6\n\"Four windows each need their own servo-driven shade, one turns the air-con dial, one is a spare because we are first-timers gluing horns. Four is the minimum; we will return any unused.\"\n\n## Sequence\n| Time | Job |\n|---|---|\n| 11:20-11:55 | Request servos, glue. FabLab: cardboard, knife, base offcut, laser queue. Measure a servo |\n| 1:00-1:45 | Build ONE test bay (single-window front piece, box behind) |\n| 1:45-2:30 | Jog; torch-test from five directions; record readings. Hand in the DXF |\n| 2:30-3:30 | Cut and glue base, back wall, ends, floor, dividers, lid; paper lining |\n| 3:30-4:30 | Front wall, four servos, sensors, blades, wiring |\n| 4:30-5:15 | Four-bay test, fix leaks, backup video |\n| 5:15-6:00 | Last FabLab visit; fix electronics, shake test |\n| 7:00-8:00 | Paper skin, labels, button, dial |",
+  "parts_and_requests": [
+   {
+    "item": "Micro servos (SG90 class), each with its bag of horns and screws",
+    "quantity": "6 (minimum 4)",
+    "from_where": "Organisers, on request",
+    "why": "4 window blades, 1 air-con set-point dial on the billboard, 1 spare. With only 4, all go on blades and the dial stays on screen."
+   },
+   {
+    "item": "Hot glue gun and glue sticks",
+    "quantity": "1 gun, about 8 small sticks",
+    "from_where": "Organisers, on request",
+    "why": "Roughly 3 m of seams plus servo tabs, horns and sensor holes. Ask now so it is in hand at 1pm."
+   },
+   {
+    "item": "Corrugated cardboard, 3-5 mm, single wall",
+    "quantity": "About 0.7 square metres (two large flattened boxes)",
+    "from_where": "FabLab; hackpack boxes as last resort",
+    "why": "All walls, floor, lid, blades, the test bay and a double-layer base."
+   },
+   {
+    "item": "Rigid base board 420 x 297 mm",
+    "quantity": "1",
+    "from_where": "FabLab offcut of 5-6 mm plywood or MDF; otherwise two glued cardboard layers",
+    "why": "Everything is fixed to one stiff board so nothing pulls loose when carried."
+   },
+   {
+    "item": "Penknife, cutting mat, steel ruler (30 cm or longer), pencil, scissors",
+    "quantity": "1 set",
+    "from_where": "FabLab hand tools",
+    "why": "Straight cuts and the small window and servo holes."
+   },
+   {
+    "item": "Small cross-head screwdriver and a ruler or calipers",
+    "quantity": "1 each",
+    "from_where": "FabLab",
+    "why": "Horn screws; measuring the real servo body before cutting four holes."
+   },
+   {
+    "item": "Masking tape, black or cloth tape, double-sided tape",
+    "quantity": "1 roll each",
+    "from_where": "FabLab or organisers",
+    "why": "Wire labels and strain relief, sealing light leaks at seams, sensor visors, floor marks."
+   },
+   {
+    "item": "White A4 paper and markers (black, orange, blue)",
+    "quantity": "About 8 sheets",
+    "from_where": "Organisers or own bags",
+    "why": "White room lining (needed for the sensor to read room glow), front-wall skin, labels."
+   },
+   {
+    "item": "Laser-cut 3 mm plywood: front wall 380 x 130 and six blades 57 x 67 (optional)",
+    "quantity": "1 small job",
+    "from_where": "FabLab laser cutter, DXF in by 2pm",
+    "why": "Only the accuracy-critical, visible parts. Skip if parts cannot be back by 3:30pm."
+   },
+   {
+    "item": "Photoresistor (light sensor) modules",
+    "quantity": "4",
+    "from_where": "One from each of the four hackpacks",
+    "why": "One per room. There is no fifth, which is why there is no twin room."
+   },
+   {
+    "item": "Push button module",
+    "quantity": "1",
+    "from_where": "Hackpack sensor kit",
+    "why": "The 'ordinary building' button for the live before-and-after number."
+   },
+   {
+    "item": "Jumper wires pooled from all four hackpacks",
+    "quantity": "About 15 socket-to-pin and 20 pin-to-pin",
+    "from_where": "Hackpacks",
+    "why": "3 per sensor, 3 per servo, plus extensions for the two outer bays."
+   },
+   {
+    "item": "Second breadboard",
+    "quantity": "1",
+    "from_where": "A spare hackpack",
+    "why": "Used as the power strip for the 5V servo line and 3V3 sensor line."
+   },
+   {
+    "item": "Sunday-morning props: orange and blue tape or card, a 35 mm scale figure, printed title strip",
+    "quantity": "Small bag",
+    "from_where": "The two Sunday helpers",
+    "why": "Floor marks and zone colours that tie where the judge stands to the rooms on the model."
+   }
+  ],
+  "hours_estimate": "Physical model, hands-on, for one beginner (Ethan) with Joash helping about 30 minutes: requests and measuring 0.5 h; one test bay built and torch-tested 1.5 h; main carcass (base, back wall, ends, floor, dividers, lid, paper lining) 1 h; front wall with four servos, sensors, blades and wiring 1 h; four-bay test and leak fixing 0.75 h; fixing electronics to the base and shake test 0.5 h; skin, labels, button 0.75 h; optional set-point dial 0.5 h. Total about 6 to 6.5 hours of Ethan's roughly 8, which only works because the coding agents write firmware while he cuts. If time runs short, drop the dial first, then the paper skin, then the laser-cut parts.",
+  "risks": [
+   {
+    "risk": "Fewer than 6 servos granted, or they arrive late.",
+    "mitigation": "Four is enough: all go on blades and the set-point dial stays on screen. The test bay needs only one servo, so ask for one immediately if the rest take time. With three, bay 4 gets a fixed blade labelled as an ordinary window."
+   },
+   {
+    "risk": "Servos moving together pull too much current and restart the board.",
+    "mitigation": "The blades weigh a few grams and need almost no force. Firmware should move one blade at a time in small steps and stop the pulses once a blade is still. Prove this on the test bay before building four."
+   },
+   {
+    "risk": "A shut blade still lets light in, because it sits roughly 10 mm in front of the wall.",
+    "mitigation": "Measure it on the test bay. If the shut reading is more than about 15% of the open reading under the torch, glue a strip of cardboard along the top and right edges of the window to narrow the gap, and widen the lid overhang."
+   },
+   {
+    "risk": "The judging area (Campus Centre) may be much brighter than the hacking room, swamping the phone torch.",
+    "mitigation": "Carry the test bay and laptop there this afternoon and read the numbers. Firmware needs a 10-second recalibration at the booth. Fallback: stand the model inside a box on its side as a shade, and let the blades regulate the real daylight."
+   },
+   {
+    "risk": "Hot glue gets into the servo shaft, or a horn is glued at the wrong angle.",
+    "mitigation": "Always glue horn to blade off the servo, let it cool, centre the servo with the sketch, then press on. Cut six blades so two are spare."
+   },
+   {
+    "risk": "A blade over-travels and jams against the base or lid, stalling the servo.",
+    "mitigation": "Fit blades only after centring; find the two end numbers by jogging in small steps; firmware clamps to them. There is 12 mm of clearance in normal travel but only about 5 mm at 10 degrees past open."
+   },
+   {
+    "risk": "Wires pull out while carrying to the booth.",
+    "mitigation": "Tape every servo plug to its jumpers, tape bundles to the base every 80 mm, loop the USB cable under two tape bridges, then do a tilt-and-shake test while it runs."
+   },
+   {
+    "risk": "Laser queue or the 5:30pm closing leaves the build half-swapped.",
+    "mitigation": "Cardboard is the main path. Only the front wall and blades are laser candidates, and the front wall is glued on last, so a missing laser part costs nothing."
+   }
+  ],
+  "verified": [
+   "Compile-only test on the installed core 4.0.0 for esp32s3 passed: five servo outputs with ledcAttach(pin, 50, 14) and ledcWrite on GPIO15, 16, 17, 18 and 11, four analogRead inputs on GPIO4-7, a button, and rgbLedWrite(38, ...). Not uploaded or run.",
+   "The installed board software lists 8 LEDC (servo signal) channels and a 14-bit maximum for the ESP32-S3, so 5 servos at 50 Hz, 14-bit fit on one board.",
+   "Blade geometry checked by calculation with the dimensions given: window 0% open when shut, still shut for the first 15 degrees, about 35% open at 40 degrees, 74% at 60 degrees, 100% at 90 degrees.",
+   "Clearances by the same calculation: 11 mm to the neighbouring blade, 12 mm above the base, 6 mm below the lid, and the right-hand blade stays 7 mm inside the wall edge.",
+   "Project notes confirm the FabLab closes at 5:30pm today, laser cutting needs DXF or DWG files, and the organisers' material list is acrylic and plywood.",
+   "Each sensor kit has one photoresistor module, so four hackpacks give exactly four light sensors."
+  ],
+  "not_verified": [
+   "Servo size. The 23 x 12.5 mm hole, the 6 mm shaft offset and the roughly 10 mm gap between wall and blade come from the usual SG90 drawing. Measure the real servo and test-fit in scrap before cutting four holes.",
+   "All light behaviour: how dark a shut room reads, whether the downward-facing sensor gives a smooth reading, and how the phone torch compares with hall lighting. The test bay exists to answer this.",
+   "The light sensor module's shape: which way its head faces and whether its pins point straight back. Bend the head so its flat face looks at the floor.",
+   "Whether laptop USB can power four or five servos without restarting the board, and whether a still blade stays put once the pulses stop.",
+   "Jumper wire lengths and breadboard size. The two outer bays may need two jumpers joined end to end.",
+   "Lighting, table size and power socket at the Sunday booth.",
+   "Laser queue, plywood stock and sheet size, and how much the laser widens a hole.",
+   "That 1.0 to 2.0 ms pulses give a full 90 degrees on these servos; the open and shut numbers must be found by jogging each one."
+  ],
+  "open_questions": [
+   "For the laptop side: is the camera treating this as two zones (bays 1-2 and 3-4, matching two floor marks) or four? The model supports either, but two floor marks are all that fit in a webcam view at a booth. The webcam image is mirrored, so left and right must be mapped to match what the judge sees.",
+   "Does the wiring plan accept the 'ordinary building' button and a fifth servo for the set-point dial? Suggested pins, compile-tested only: servos GPIO15-18, dial GPIO11, light sensors GPIO4-7.",
+   "Do the four hackpacks really contain no servo? The briefing notes said one each. Worth one more look before asking.",
+   "Can the team walk the test bay to the Campus Centre around 3pm to check the light there?",
+   "Does the FabLab have a 5-6 mm offcut for the base, and can a laser job handed in by 2pm come back by 3:30pm?",
+   "Must the hackpack parts be returned? This decides whether the breadboard's own sticky backing can be used or only removable glue dots."
+  ]
+ },
+ "skeptic": {
+  "conflicts_between_designs": [
+   "Data protocol. The board plan prints JSON once a second (`light` 0-100, `raw`, `fin` as percent open, `mode` occ/empty/man, zones 1-4) and takes commands like `mode 3 empty`. The laptop plan expects comma lines five times a second (`D,l0..l3,a0..a3`: raw light, fin angle 0-90, zones 0-3), sends `M,AASS` and `T,...`, and ignores every line that does not start with D or BTN, so it would throw away everything the board says. Resolve: use the board plan's JSON (its skeleton already compiles), sent every 200 ms; zones 1-4 left to right as the judge sees them; `fin` is percent open, not degrees.",
+   "Who owns the comfort band and the calibration. The board stores dark and bright readings and a band (`cal`, `band 40 60`) and reports `light` 0-100. The laptop plan recomputes its own 'light index' from raw numbers with its own dark and bright values and sends per-window targets (`T`). The screen and the fins would then disagree about what '52' means. Resolve: the board owns both; the laptop only displays `light` and `raw` and never sends targets.",
+   "What happens when the laptop goes quiet. The laptop plan assumes the board returns to automatic after 5 seconds without a command. The board plan has no such timeout, so a crashed app leaves an 'empty' zone shut until someone resets the board. Resolve: the laptop re-sends all four modes every 2 seconds; the board puts every zone back to `occ` after 10 seconds with no command.",
+   "Pins. Fin servos are on GPIO11-14 in the board plan but GPIO15-18 in the model plan. The dial servo is GPIO18 in one and GPIO11 in the other. GPIO15 is claimed three times (DHT11, a fin servo, the ORDINARY WINDOW button) and GPIO16 twice (approve button, a fin servo). Resolve: the board plan's table. Light sensors on GPIO4, 5, 6, 7; fins on GPIO11, 12, 13, 14; the one button on GPIO16. Checked on Espressif's v1.1 schematic: all of these are on the left header, and GPIO11-14 sit directly above the 5V and G pins. GPIO3 and GPIO46 (do not use) sit between GPIO8 and GPIO9, so read the printed labels, do not count pins.",
+   "Buttons and the live number. Board plan: one button meaning 'approve'. Model plan: one button meaning 'ordinary building' (hold it and the fins open). Demo plan: both buttons. Laptop plan: no button needed, the T key runs a 6-second open-and-shut test for the same number and the A and D keys approve or decline. The firmware as designed has no hold-open behaviour at all. Resolve: one physical button, ORDINARY WINDOW, handled on the board itself (held: all fins open; released: back to their modes). Approve is the A key on the laptop.",
+   "Camera zones. Model plan and laptop plan: two rooms, two floor marks (80 cm apart at 1 m in one, 70 cm apart at 1.2 m in the other), two half-pictures sent to the AI. Demo plan: one zone (fins 3 and 4), one cross, fins 1 and 2 always treated as occupied. The key lists differ too (1 2 Q W A D T E Space versus 2 J R). Resolve: one zone, one cross, one cropped picture. Only one helper is free to be the occupant on Sunday anyway. One key list, written on the helper cue card.",
+   "Who the occupant is and where the camera looks. Laptop plan: the judge puts on the hoodie. Demo plan: a helper walks on and off the cross while the judge holds the torch. Model plan: the laptop sits beside the model 'angled at the judge'. The webcam is in the screen, so if the judge can read the screen the camera sees the judge. These cannot all be true; see the last item under errors for the layout that works.",
+   "Light sensor mounting, three different versions: facing down at the white floor of a closed room behind a tape visor (model plan); 'behind each window' under a paper diffuser (board plan); inside a 2 cm black tube (demo plan). They behave completely differently under a torch. Resolve: the model plan's version only.",
+   "Fin mechanics. The board plan assumes door-like fins on a vertical axis that 'stay put when the pulses stop' and treats 0-100 as evenly spaced. The model plan's blade swings in the plane of the wall like a wiper, does nothing for its first 15 degrees, then opens fast (35% open at 40 degrees, 74% at 60). The laptop plan draws each fin 'at its real angle', 0-90. Resolve: the eyelid blade; use `trim` so that 0 is the point where light just starts to get in; the page draws percent open.",
+   "People, boards and clock. Both hardware plans need Ethan full-time in the same hours (model 6 to 6.5 hours; wiring and firmware 8 hours), and neither names who builds the model. The board plan uses board B only as a power feed for the servos, the demo plan wants a flashed spare board on a second laptop, the laptop plan has Joash on a pretend board. Servo counts are 6, 6, 5 and 6. Milestones disagree (fins 'by 3pm' versus four bays 'by about 4:45pm'; the laptop side wants the real board at 3:30). 7pm to 9pm is booked three times over (skin, labels and dial; evidence card; AI sentence and voice; two run-throughs; video), and the 30-photo test is scheduled twice."
+  ],
+  "physics_or_electrical_errors": [
+   {
+    "claim": "The judge sweeps a phone torch 10-30 cm from the windows and 'the lit window's fin closes; the rest stay put'.",
+    "problem": "A phone torch is a floodlight, not a spotlight. One published measurement (iPhone 15 Pro: 30 lumens, 12.5 lux at 1 m; https://budgetlightforum.com/t/led-test-short-review-apple-iphone-15-pro-matrix-led-ios-18-update-09-2024/225481) works out to a cone about 100 degrees wide. By calculation: held 25 cm in front of window 2, the windows 90 mm either side get about 80% as much light and the far window about 50%, so all four fins close together. At 30 cm it adds only about 140 lux, less than ordinary room lighting, so the sensors barely notice it. Their own phone is not measured.",
+    "fix": "Make the 'sun' work at 10 cm or closer, where the neighbouring windows get about 40% and the far one about 10%. Mark a 'sun spot' on the base 10 cm in front of each window. For a true one-window effect, tape a black paper tube about 6 cm long and 2 cm wide over the torch. Prove it on the single test bay by sliding the torch 9 cm and 18 cm sideways and reading `raw`. Change the script line to 'each window squints by a different amount', which stays true even when the neighbours react."
+   },
+   {
+    "claim": "Board plan: light sensor 'behind each window' under a paper diffuser. Demo plan: a 2 cm black tube round each sensor so it sees only its own window.",
+    "problem": "The module is a light-dependent resistor with a fixed 10k resistor, which is most sensitive in dim light (tens of lux). Facing the window in a lit hall it already sits near one end of its range, and a torch at close range squeezes into the last few hundred counts or goes past the 3.1 V the board can read (calculated from typical part values, not measured; which way the module reads is also not verified). The blade's shadow edge crossing a 5 mm sensor makes the reading jump between two values, which is what makes a fin flap. A tube aimed out of the window is worse: it measures where the torch is, not how much light is in the room.",
+    "fix": "Use the model plan's arrangement only: closed room lined with white paper, sensor head at the top of the back wall bent to face down at the floor, tape visor so it cannot see the window. No tube. Before building four, write down four `raw` numbers on the test bay: window covered; hall light, fin open; torch at 10 cm, fin open; torch at 10 cm, fin shut. Pass mark: 'hall, open' and 'torch, open' at least 500 counts apart, and neither within 200 counts of 0 or 4095. If a reading is jammed at one end, tape one or two layers of paper over the sensor or make the window smaller, then repeat."
+   },
+   {
+    "claim": "Hold the light in a 40-60 band after `cal dark` (hand over the window) and `cal bright`; a 10-second recalibration at the booth handles different lighting.",
+    "problem": "The band only works if hall light alone (fin open) reads below it and the torch (fin open) reads above it. Calling a covered window 'dark' does not guarantee that. In a bright venue, hall light alone can land inside or above the band: every fin then sits half shut with no torch, and the torch changes nothing. How bright the Campus Centre is at 1:30pm is unknown (not verified; a search only confirmed it is a daylit event space, which suggests brighter than the hacking room).",
+    "fix": "Define the scale by what the demo needs: 0 = hall light with the fin shut; 100 = torch on the 10 cm sun spot with the fin open. Then check one number: hall light with the fin open must read under 30. If it does not, shade the model (a deeper roof, or stand it inside a three-sided cardboard box) or bring the torch closer, and recalibrate. Carry the test room with one sensor, the board and a laptop to the Campus Centre between 1:30pm and 3pm today and take those readings there."
+   },
+   {
+    "claim": "Control rule: smooth the reading (0.7 old + 0.3 new every 200 ms), step 6% or 2%, and after three reversals in 5 seconds freeze the fin for 3 seconds.",
+    "problem": "(a) That smoothing delays the reading by about 0.6 seconds while the fin moves 30% a second, and the blade's opening is steep in mid-travel, so the fin overshoots a band only 20 wide and hunts back and forth. (b) The freeze fires exactly when a judge waggles the torch on and off a window, so the fin sits dead for 3 seconds while the judge is testing it. (c) These sensors recover slowly when the light drops (tenths of a second to seconds), so after closing the reading keeps falling and can trigger a re-open.",
+    "fix": "Decide on the fresh 16-sample average; keep the smoothed value for the screen only. After any move, wait 300 ms before the next decision. Start with band 35-65, big step 5%, small step 2%. Keep the 600 ms pause when the direction changes. Delete the three-reversal freeze and the `hold` state. Tune on one bay before copying to four."
+   },
+   {
+    "claim": "Laptop plan's measured number: press T, fins open for 2 seconds, shut for 2 seconds, back to the rules for 2 seconds; take 'the middle reading of each step'.",
+    "problem": "The board's own speed limit (6% every 200 ms) means a full swing takes 3.3 seconds, and the sensor then needs time to settle. A reading taken 1 second into a 2-second step is taken while the blade is still moving, so the number will be different every time.",
+    "fix": "Drop the T-key sequence. The ORDINARY WINDOW button does this job on the board: while it is held, all fins open at full speed (no speed limit for forced moves). The page records the 'ordinary window' reading only after `btn` has been 1 for 4 seconds, and the 'fin managing' reading 4 seconds after release."
+   },
+   {
+    "claim": "Power four servos from board B's 5V pin on a second laptop USB port, with the 3V3 sensor rail and the 5V servo rail on the same breadboard.",
+    "problem": "Checked on Espressif's schematic for this exact board (https://dl.espressif.com/dl/schematics/SCH_ESP32-S3-DevKitC-1_V1.1_20220413.pdf): the 5V pin is USB power through a 1 A diode (part 1N5819HW), so it gives about 4.5-4.7 V and 1 A at the very most, and a laptop port may supply only 0.5 A. Four fins stepping in the same instant, or one blade jammed against a stop (about 0.65 A, a general figure for this class of servo, not measured), goes past that. Separately, with 3V3 and 5V rails side by side, one jumper in the wrong row puts 5 V onto a pin that only survives 3.3 V. Some breadboards also have their long rails split in the middle (not checked on theirs).",
+    "fix": "Give servo power its own breadboard with board B: the four red wires, the four brown wires, B's 5V and B's G, nothing else. Only the four orange signal wires and two ground wires cross to board A's breadboard. Power B from a phone charger rated 1 A or more if anyone has one. Firmware steps the four fins in turn, 50 ms apart, never in the same instant, and never past the end stops found by jogging. Test one servo at each end of the power rail before plugging in four. Ask the FabLab for a 470-1000 microfarad capacitor across the servo rail (striped leg to ground)."
+   },
+   {
+    "claim": "Stop the pulses to any fin that has been still for 2 seconds; the fin stays put.",
+    "problem": "With no pulses a hobby servo goes limp. The board plan assumed door-like fins; the model plan's blade swings in a vertical plane, so gravity and any knock at the booth can move it and nothing corrects it until the next move. By calculation a 2 g cardboard blade is light enough to stay (about 0.5 mN·m of turning force); a 3 mm plywood blade is three to four times heavier. Untested either way.",
+    "fix": "Leave the pulses on by default. This chip makes servo pulses in hardware, so they do not jitter, and a still servo draws only about 10 mA. Keep 'stop pulses' as a setting to try on the test bay only if a servo buzzes or gets warm. Use cardboard blades, not plywood."
+   },
+   {
+    "claim": "Laptop screen: 'direct light blocked = 100 x (open - now) / open' and 'held at 52; 91 without fins'. Pitch: 'the question the prototype answers: does a fin that knows a room is empty let in less light than one that only follows the sun?'",
+    "problem": "This sensor's reading is nowhere near proportional to light (it bends like a logarithm), so half the reading is not half the light and any percentage is wrong. The demo plan itself says 'readings, not percentages' while the laptop plan puts a percentage on screen. The headline question is also true by construction: a shut fin always lets in less than a part-open one, and a judge who taught physics (Justyn Oh) will say so.",
+    "fix": "No percent sign anywhere on the page or in the pitch. Show three readings side by side for one window (ordinary window, fin managing, fin shut), labelled 'sensor reading, not lux'. Say the by-construction point yourselves: 'the fin can only do this because the camera told it the room is empty'."
+   },
+   {
+    "claim": "A shut blade (57 x 67 mm over a 35 x 40 mm window) blocks the light; the wall can be cut from a table of positions such as y = 56.75 with a 23 x 12.5 mm servo hole.",
+    "problem": "The blade sits about 10 mm in front of the wall and overlaps the window by only 8 mm at the top and on the right. Light arriving more than about 40 degrees off-axis from those sides passes behind the blade, and a torch held 10 cm away is often that far off-axis. So 'empty room, fin shut' can still read bright, which is the number beat 2 depends on. Quarter-millimetre positions cannot be held with a penknife in cardboard, and the servo size comes from a generic drawing, not the servo they will be given.",
+    "fix": "Glue a rim of cardboard 10 mm deep round the top and both sides of each window for the blade to close against. Do not enlarge the blade: it has only 11 mm of clearance to its neighbour. On the test bay, shine the torch from 45 degrees left, right and above with the fin shut: the reading must stay under 20 on the 0-100 scale. Measure the real servo, cut one hole in scrap, then make one paper template of a bay (window, servo hole, shaft mark) and trace it four times at 90 mm spacing."
+   },
+   {
+    "claim": "Camera: 'count only people whose head is visible and who are at least half the image height'; laptop beside the model angled at the judge; two floor marks behind.",
+    "problem": "The webcam is in the screen. A judge standing at the table with the torch is 0.5-0.8 m from it and is the largest person in the picture, so the size rule counts the judge as the occupant and the room never reads empty. Two half-pictures also need about 1.4 m of clear width behind the judge, which a booth aisle will not give.",
+    "fix": "Model on the left of the table, laptop on the right. The page cuts a fixed box out of the camera picture (start with the right-hand 40%) and sends only that. One taped cross 1.2 m out, inside the box, with a plain backdrop behind it. Draw the box on the camera preview so everyone can see it. Test with two people: one at the model holding the torch must be outside the box; one on the cross must fill at least half its height."
+   }
+  ],
+  "over_scope": [
+   "Ethan is given about 18 hours of work in about 7.5: the model (6 to 6.5 h), wiring and firmware (8 h, which 'does not include building the model'), demo extras (1 to 1.5 h), the AI key and eight voice lines (0.75 h), a walk to the Campus Centre, and the evening evidence card, run-throughs and video (about 2 h). The model plan's answer, 'the coding agents write firmware while he cuts', does not hold: wiring, uploading, jogging and calibrating all need his hands.",
+   "Joash is given 10 to 11 hours in about 7: a laptop plan that already says '7.5 hours against 7.5, no slack', plus the demo panel (1.5 to 2.5 h), half an hour on the model and the evening evidence work. He has not arrived, is a beginner, and his laptop's Python, Flask, USB driver and webcam are all unchecked. Expect the first 30 to 45 minutes to go on setup.",
+   "7pm to 9pm is booked three times: paper skin, labels, button and dial (1 h); evidence card with three data sets (45 min); AI sentence and voice (1 h); two timed run-throughs with deliberate failures (1 h); a clean video (15 min). Realistically the evening holds calibration, one joined-up test, one run-through and one video.",
+   "Board extras that no screen or beat needs: the fifth servo as a set-point needle and the 200 mm billboard wall to hold it; the DHT11 (the laptop plan itself leaves temperatures off the screen); status colours on the on-board light; a second button; twelve serial commands including `sp`, `rate`, `ping`, `led` and `sweep`. Keep `mode`, `fin`, `cal`, `trim`, `band`, `save`.",
+   "Laser-cut front wall and blades (a DXF drawing due at 2pm, drawn by a beginner at the same time the test bay must be built, from the size of a servo not yet in hand), and the 3D-printed servo cradle already started in the `cad` folder. Neither is needed: the servo pushes through a rectangular hole in cardboard and is glued by its tabs. No 3D design is needed before asking for servos either.",
+   "Camera scope: two zones from two half-pictures; a look every 4 seconds with a two-look rule, a 20-second staleness rule, a freeze key and an eyes-off key; a 30-photo test run through two models; about US$8 an hour if left running on the larger model. One zone, one cropped picture, one model, about 12 test photos is enough to be honest about accuracy.",
+   "Laptop polish: an AI-reworded sentence with a guard that checks word count and numbers; 15 hand-checked sentences; 8 recorded voice lines; a CSV log; status dots and automatic reconnect; a fin drawn at its true angle. Six stored sentences shown as plain text do the same job for a judge.",
+   "Model carpentry and its time estimates: an A3 base with a 70 mm apron, a billboard back wall with a 320 mm notch, a paper skin, a lift-off lid with overhang, six blades, a scale figure. 'Whole carcass in 1 hour' and 'front wall, four servos, four sensors, four blades and all wiring in 1 hour' are each 2 to 3 hours for a first-timer with a penknife. Start from a ready-made box about 38 cm long and add three dividers, white paper and a lid.",
+   "Rehearsal and evidence load: three data sets on the evidence card (30 photos, 10 repeats of three readings, a hall jacket count), two failure-drill run-throughs, two backup videos, a spare board flashed and tested on a second laptop. Keep: one video filmed the moment the fins first work, one full run-through, about 12 photos, the three readings written down once.",
+   "Building four bays in one go. The fourth bay adds no new story but adds a quarter of the wiring, glue joints and power draw. Cut all four windows in the wall, but fit and prove bays 1 and 2 first (one 'always occupied', one watched by the camera); fit 3 and 4 only if those two hold the light by 4pm."
+  ],
+  "must_fix_before_building": [
+   "Ask the organisers now, before lunch, with a hand sketch (a box with four windows and one servo behind each): 5 micro servos (4 fins + 1 spare; the sixth in three of the plans was for the dial, which is cut), the positional 180-degree kind, not continuous rotation, each with its bag of arms and screws; plus 1 hot glue gun and about 5 sticks. Ask for one servo this minute even if the rest take time: the first servo unblocks the riskiest test. If they offer more, take a sixth as a second spare. If they give 2 or 3, build that many fins. No 3D design is needed for this request.",
+   "Write one page that both builders agree on before any code (15 minutes). Board to laptop, every 200 ms at 115200 baud: `{\"t\":51234,\"light\":[52,47,91,8],\"raw\":[2100,1930,3650,410],\"fin\":[60,55,20,0],\"mode\":[\"occ\",\"occ\",\"occ\",\"empty\"],\"state\":[\"in\",\"in\",\"move\",\"shut\"],\"btn\":0}`. Laptop to board: `mode <1-4 or all> <occ|empty|man>`, `fin <n> <0-100>`, `cal dark`, `cal bright <n>`, `trim <n> <shut> <open>`, `band <lo> <hi>`, `save`. Zones 1-4 left to right as the judge sees them. The board owns the band and the calibration. The laptop re-sends modes every 2 s; the board returns to `occ` after 10 s of silence. The laptop skips any line that is not JSON.",
+   "Fix one wiring plan and put it in the firmware folder's CLAUDE.md and AGENTS.md beside the core 4.0.0 note. Light sensor S pins on GPIO4, 5, 6, 7, powered from 3V3. Fin servo signal wires on GPIO11, 12, 13, 14. One button on GPIO16. Nothing else wired. Servo power on a separate breadboard fed by board B's 5V and G, joined to board A by two ground wires only. Checked in the installed board software: the chip has 8 servo channels at up to 14 bits and they share one timer when all use 50 Hz, and GPIO4-7 are valid analog inputs.",
+   "Give Joash a real board from his first minute instead of a pretend one: Ethan uploads the JSON-printing skeleton to a second board and Joash plugs it into his own laptop (needs the CP210x USB driver and `pip install pyserial`, with Ethan's OK). Decide now which laptop runs Sunday's demo; it needs the board, the camera, the app and the AI key. Tell the coding agent three things: only one file opens the COM port; start Flask with the reloader off (`debug=False, use_reloader=False`), because the reloader starts the program twice and the second copy cannot open the port; stop the app before every firmware upload.",
+   "Run the one-bay light test before cutting the building, and treat its numbers as pass or fail: the four `raw` readings (covered; hall light, fin open; torch at 10 cm, fin open; torch at 10 cm, fin shut), the torch slid 9 cm and 18 cm sideways, and the torch from 45 degrees with the fin shut. Then take the same test room to the Campus Centre between 1:30pm and 3pm. If the torch cannot beat the hall light there, the shading box has to be part of the model from the start.",
+   "Draw the booth on paper and have both builders agree it: model on the left, laptop on the right, judge at the model holding the torch within 10 cm of the windows, one cross 1.2 m out inside the camera's crop box with a backdrop behind, a helper as the occupant (not the judge), fins 3 and 4 as the camera's zone, fins 1 and 2 always occupied. Write the final key list once (suggested: 2 = zone empty or occupied, J = jacket, A = approve, D = decline, Space = look now, R = reset).",
+   "Ethan decides the AI key before lunch, because linking a Console organisation to claim the credit cannot be undone and Joash needs a working key for a one-photo test at 1pm. Store it as the Windows environment variable ANTHROPIC_API_KEY, not in the OneDrive folder. Give the OK (or not) for `pip install pyserial` and `pip install anthropic` at the same time. The model names in the laptop plan (`claude-opus-5-5`, `claude-haiku-5-5`) and the 40-times price gap match the reference bundled with Claude Code; no call has been run.",
+   "Agree who does what and the gates. Ethan: wiring, firmware uploads, the one-bay test, servos. Joash: the page, and one hour (about 2:30 to 3:30pm) cutting the four-room box from Ethan's test-bay template while his coding agent works. Gate 1: one bay holding the light against the torch by 3pm. If it is not there by 3:30pm, the build becomes two bays. Gate 2: camera work stops at 6pm whatever state it is in. Also count the light sensor modules on the table now: the plan needs four, one from each kit, and an old to-do in the notes says two kits were with the Sunday-only members."
+  ],
+  "cuts_in_order": [
+   "Cut now, do not start them: the set-point needle servo and billboard wall, the DHT11, status colours on the on-board light, the second button, laser-cut and 3D-printed parts, the paper skin and scale figure, the AI-reworded sentence, the voice lines, the two-model photo comparison, the CSV log, and the `sp`, `rate`, `ping`, `led` and `sweep` commands.",
+   "First cut under pressure (Joash): the camera looking by itself every 4 seconds becomes 'press Space to look once'. One cropped picture, one AI call, the counts shown on screen, the rule applied. This removes the two-look rule, the staleness timers, overlapping calls and most of the cost, and the AI still does the seeing.",
+   "Second (Joash): jackets read by the camera. If the 12 test photos show the jacket count is unreliable, keep the people count live and make the jacket the J key under a visible MANUAL badge. The +1 degree suggestion and the A key to approve stay, with the set-point shown on screen.",
+   "Third (Joash): the three-reading panel. Read the numbers off the light bars aloud and write them by hand on the evidence card instead.",
+   "Fourth (Ethan): fins 3 and 4. Keep two bays, one always occupied and one that shuts when empty. Leave the other two windows as plain 'ordinary windows'; that still shows the contrast.",
+   "Fifth (Joash): the camera altogether, if there is no reliable look by 6pm. The 2 and J keys stand in under a red 'CAMERA OFFLINE: a person is standing in for the eyes' banner, and the pitch says so first. This version must already work before any camera code is written.",
+   "Sixth: the laptop page's control of the board. The fins run by themselves from power-on; 'empty' is shown by typing `mode 2 empty` into the serial monitor, with the page as a read-only display or not at all.",
+   "Never cut: one bay that holds the light against the torch from power-on with no laptop program, on a rigid base, with a phone video filmed the moment it first works. Everything above is added on top of this and removed back down to it."
+  ],
+  "realistic_total_hours": "As written, the four plans add up to about 28 person-hours (Ethan about 18, Joash about 10 to 11) against about 15 that exist: Ethan about 7.5 (11:30 to 12, 1 to 6, 7 to 9) and Joash about 7 once he has arrived and set up. After the cuts above, the planned work is about 14 person-hours. Ethan, about 7: requests and skeleton 0.5; sensor test in one room 0.75; first servo and one closed loop 1.5; Campus Centre check 0.3; four-bay wiring, servo power and trim 1.5; help with the box 0.5; calibration and joining up with the page 0.75; run-through and video 1. Joash, about 7: setup and contract 0.5; page reading the real board 1.5; rules, keys and approve 0.75; cutting the four-room box 1; three readings 0.5; press-to-look camera 1.5; joining up 0.5; run-through and video 1. That leaves under an hour of slack between them, and first-time servo wiring normally eats 1 to 2 hours on its own, so expect to use at least the first two cuts. None of these hours has been tested; no servo is in hand yet.",
+  "verdict": "The idea is sound and worth building: a fin that squints at a torch is a ten-second demo a judge can drive, and nothing better is on the table, so stay with it. The four plans as written cannot be built: they are about twice the hours that exist, they disagree on the serial format, the pins, the number of camera zones and what the button does, and three physical assumptions will fail on contact. A phone torch floods all four windows unless it is within 10 cm or fitted with a tube; a light sensor facing the window saturates and flaps, so only the closed white room with a downward-facing sensor should be built; and the reading is not proportional to light, so no percentage can be shown. The camera also needs a fixed crop, because the webcam faces the judge. Do not wait for a 3D design: ask for 5 servos and a glue gun now with a hand sketch, agree the one-page contract and pin table, then build one bay and hold it to pass-or-fail numbers before cutting the building. Gates: one bay holding the light by 3pm (two bays only if it slips past 3:30pm), camera work stops at 6pm, and the keyboard stand-ins must work before any camera code. Checked today: the installed board software (8 servo channels, 14-bit, valid analog pins), Espressif's schematic (the 5V pin sits behind a 1 A diode; header order), and the AI model names and prices. Not checked: any light level, the servo model and its current, which way the light sensor reads, and how bright the Campus Centre is. One caution for the pitch: automated blinds that follow the sun, some with presence sensors, are already sold (my general knowledge, not checked today), so claim the camera reading clothing and the per-window sensing, not the moving shade."
+ },
+ "integrate": {
+  "build_plan_markdown": "# Build plan: Chameleon with eyes\n\n**Stay with this idea and ask for servos now:** a hand sketch is enough. The pins and data lines below compile on the installed board software; nothing has run on hardware. \"(nv)\" = not verified.\n\n## 1. What we are building\n\nA 38 cm cardboard building with four windows. Behind each is a closed white room with a light sensor; in front, a blade on a servo (a small motor that turns to a set angle) shuts like an eyelid to keep the room's light in a comfort band. The webcam watches one taped spot, the \"east wing\", where an AI vision model counts people and jackets. Empty: its fins shut. Jackets: the screen proposes +1 °C on the air-con set-point and a person approves.\n\n**Demo in one sentence:** a judge sweeps a phone torch across the windows and each squints differently; a helper leaves and the east wing shuts; she returns in a jacket and the judge approves 24 to 25 °C.\n\n## 2. Requests to make right now\n\n- **Organisers: 5 micro servos** (SG90 size, 180-degree positional, with arms and screws): 4 window fins plus 1 spare, because a first-timer will strip or glue one. Show a hand sketch (a box, four windows, a servo under each) and quote the slide listing a servo per hackpack. Get one this minute if five take time; with 2 or 3, build that many fins. Also a hot glue gun and 5 sticks.\n- **FabLab (shuts 5:30pm):** 0.7 m² of cardboard, penknife, steel ruler, small screwdriver, masking and black tape, white paper, a stiff 45×30 cm offcut.\n- **Teammates:** phone charger (1 A or more) with micro-USB cable; a bright, bulky jacket; all 4 light sensor modules.\n- **Ethan, before lunch:** the AI key (Claude API; the Console link can't be undone), kept in environment variable `ANTHROPIC_API_KEY`, not OneDrive; yes or no to `pip install pyserial anthropic`.\n\n## 3. The model\n\nCardboard only. The `cad/` servo holder isn't needed: the servo is glued into a hole by its tabs. Sizes in mm.\n\n- **Parts:** front wall 380×130; room floor 380×60; back strip 380×55; lift-off lid 380×80 (overhangs the front); 2 end walls 60×130; 3 dividers 60×55; 6 blades 57×67; base 420×297.\n- **Layout:** the wall's bottom 75 is blank (servos, parked blades). Four closed, white-lined rooms sit above; below the floor the back stays open for wires.\n- **Windows:** 35 wide, 40 tall, bottoms 75 up, left edges 38, 128, 218, 308 from the wall's left end.\n- **Servo hole:** trace the real servo (about 23×12.5, nv), long side level, shaft at its left end, 7 left of the window's left edge and 12 below its bottom.\n- **Blade:** screw hole 7 in from the bottom-left corner. Shut is upright over the window; open is swung 90° clockwise, below it.\n- **Rim:** card strips round the window's top and sides, 2 shallower than the wall-to-blade gap, to seal a shut blade.\n- **Sensor:** through the back strip near the ceiling, bent to face **down at the white floor**, a tape visor hiding the window from it.\n- **Sun spots:** marks 10 cm in front of each window; further away the torch floods all four.\n\n**Assembly**\n1. Measure the servo, test its hole in scrap, draw a paper template of one bay (90×130).\n2. Build a **test bay** wired as zone 1: front piece, closed white room, sensor. Run gate 2.\n3. Off the servo, glue its arm along the blade's left edge. Send `fin 1 50`, press the blade on tilted 45°, screw it, find shut and open with `trim`.\n4. Trace the template four times; build the box. Fit bays 2 and 3 first (one per wing), then 1 and 4. The test bay stays the spare.\n5. Tape every plug, label every wire, black-tape leaky seams.\n\n## 4. The wiring\n\nBoard A is on COM4. These pins are on its left edge; read the printed labels, don't count.\n\n|Board A pin|Goes to|\n|---|---|\n|3V3|red rail, then \"+\" (middle pin) of each light sensor and the button|\n|G|blue rail, then \"−\" of each sensor and the button; two wires to the servo breadboard's blue rail|\n|GPIO4, 5, 6, 7|\"S\" of light sensors 1–4|\n|GPIO11, 12, 13, 14|orange wire of fin servos 1–4|\n|GPIO16|\"S\" of the push button (ORDINARY WINDOW)|\n\n**Servo power rule.** Servos never take power from board A. A second breadboard holds only board B (a spare board on the phone charger): B's 5V pin to the red rail, B's G to the blue rail, each servo's red wire on red, brown on blue. Only the orange signal wires and two ground wires cross to board A; no 5 V wire ever does. Unplug both USB cables before moving a wire.\n\n## 5. The data protocol\n\n115200 baud, one line at a time.\n\n**Board to laptop, every 200 ms:**\n\n`{\"t\":51234,\"light\":[52,47,91,8],\"raw\":[2100,1930,3650,410],\"fin\":[60,55,20,0],\"mode\":[\"occ\",\"occ\",\"occ\",\"empty\"],\"state\":[\"in\",\"in\",\"move\",\"shut\"],\"lo\":35,\"hi\":65,\"btn\":0}`\n\n- Lists are zones 1–4, left to right as the judge sees them: 1–2 west wing (always occupied), 3–4 east wing (camera).\n- `light`: 0–100 on the board's scale. `raw`: sensor, 0–4095. `fin`: 0 shut, 100 open. `btn`: 1 while held.\n- `state`: in, move, low, high, shut, man, open, off.\n- Event lines: `{\"ev\":\"boot\",\"fw\":\"fins-1\",\"reason\":1}` (9 = power dip), `{\"ev\":\"ack\",\"cmd\":\"mode 3 empty\"}`, `{\"ev\":\"err\",\"cmd\":\"...\"}`. The laptop skips anything that isn't JSON.\n\n**Laptop to board:**\n\n|Command|Effect|\n|---|---|\n|`mode <1-4 or all> <occ, empty or man>`|occ holds the band, empty shuts, man stays put|\n|`fin <1-4 or all> <0-100>`|go there and stay (man)|\n|`cal dark`|readings now become 0 (fins shut, torch off)|\n|`cal bright <n>`|zone n's reading becomes 100 (fin open, torch on its sun spot)|\n|`trim <n> <shut> <open>`|servo end positions in microseconds (start 1000, 2000)|\n|`band <lo> <hi>`|comfort band|\n|`save`|keep calibration, trim and band after power-off|\n\n**Rules.** The board owns the scale and band; the laptop only displays them. Zones start in `occ`, so the fins work with no laptop. The laptop re-sends `mode n empty` every 2 s; after 10 s without one the board reopens that zone. Holding the button opens every fin.\n\nCompiled today (never run): `C:\\Users\\ethan\\AppData\\Local\\Temp\\claude\\28fd1c197c95d052\\dd86d4b8-dea1-44b4-9506-2d0e4c7ec595\\scratchpad\\fins_contract_check\\fins_contract_check.ino`\n\n## 6. Who does what\n\n|Ethan (board, model)|Joash (laptop)|\n|---|---|\n|Requests; `firmware/` with its agent instructions; upload the compiled sketch to board A, then grow it|Check Python and Flask; `app/` with its agent instructions; a fake board first|\n|Test bay, light test, Campus Centre check|The page: four light bars with the band, fin positions, one large sentence, set-point card, a box for typed commands|\n|Servo breadboard, first servo, one loop holding the light; film it|Rule table and keys (**2** east wing empty/occupied, **J** jacket, **A** approve, **D** decline, **Space** look, **R** reset): the whole no-camera demo|\n|Bays 2 and 3, then 1 and 4|Cut the box while the agent adds the three-reading panel|\n|Button, calibrate, `save`|Zip `app` to Ethan's laptop (the demo laptop); on COM4, key 2 must shut a real fin|\n||Camera last: Space sends one photo, cropped to its right-hand 40%, to `claude-opus-5-5`, which returns people, jackets, unsure; the rule table decides|\n\n## 7. Timeline and gates\n\nLunch 12–1, dinner 6–7.\n\n|Time|Ethan|Joash|\n|---|---|---|\n|11:45–12:00|Sketch uploaded, JSON printing|Laptop check; agent starts|\n|1:00–1:45|Test bay, light test|Page on fake board; one photo through the AI key|\n|1:45–2:05|Campus Centre check|Rules, keys|\n|2:05–3:30|First servo, one loop|Box from 2:30|\n|3:30–5:30|Bays 2, 3, then 1, 4; button|App on demo laptop, then camera|\n|5:30–6:00|Rough full run, filmed|Camera stops 6:00|\n|7:00–9:00|Section 9||\n\n|Gate|Check|If it fails|\n|---|---|---|\n|1. 1:00pm|A servo and glue in hand; JSON printing; sections 4–5 agreed|Go to the desk. None by 3pm: draw fins on screen from live sensors; the jacket half leads|\n|2. 1:45pm|Test-bay `raw`, blade open: hall light and torch at 10 cm differ by 500+, neither within 200 of 0 or 4095. Blade shut, torch at 45°: bottom fifth of that range|Paper over the sensor, smaller window, deeper rim or a paper tube on the torch; retest by 2:15|\n|3. 2:05pm|The same 500+ gap at the Campus Centre|Add a three-sided card hood|\n|4. 3:00pm (hard stop 3:30)|One bay holds the band against the torch from power-on: 20 sweeps, no `boot` line, filmed|Two bays only (2, 3); Joash stops and helps|\n|5. 4:00pm|On the demo laptop, key 2 shuts a real fin|Fix it first; past 5pm the page only displays|\n|6. 4:45pm|Bays 2 and 3 hold the light in the building|Stop at two; label the others \"ordinary window\"|\n|7. 6:00pm|A Space look counts people right in 10 of 12 photos|Sunday uses keys 2 and J under a CAMERA OFFLINE banner|\n|8. 8:50pm|Two run-throughs done; video on three devices|Cut, don't add. Freeze at 9:00|\n\nCamera code starts only after gates 4 and 5 pass.\n\n## 8. What to cut, in order\n\nAlready cut: needle servo, DHT11, laser parts, voice, automatic looking.\n\nIf behind:\n1. Jackets by camera: use the J key under a MANUAL badge.\n2. The three-reading panel: read the bars aloud.\n3. Fins 1 and 4.\n4. The camera: keys 2 and J under the banner.\n5. Page control: type `mode 3 empty` into a serial monitor.\n\nNever cut: one bay holding the light against the torch from power-on, no laptop program, filmed.\n\n## 9. Saturday evening\n\n**7:00–7:45, numbers on one card**\n- Calibrate: `fin all 0`, `cal dark`, `fin all 100`, torch on each sun spot with `cal bright n`, then `mode all occ`, `save`. Hall light with fins open must read under 30, or add the hood.\n- Window 3, torch on its sun spot: ordinary window (button held 4 s), fin managing (4 s after release), fin shut (wing empty). Readings, never percentages.\n- Camera: N of 12 test photos right; keep the wrong ones; note cost per look.\n\n**7:45–8:30, two timed run-throughs:** full script, then Wi-Fi off, using the keys.\n\n**8:30–8:50, backup video:** one uncut take under 2 minutes, stopwatch in shot, on both laptops and a phone.\n\n## 10. Sunday morning\n\n- 8:30: glue building, breadboards and boards to the stiff base; tape the USB cable down; shake-test it running.\n- 9:00–11:00: re-shoot the video if needed, then the Devpost write-up. **Submit by 11:30am.**\n- 1:00pm booth: model left, laptop right, taped cross 1.2 m out inside the crop box, plain backdrop behind. One helper is the occupant, one times and resets. Recalibrate, `save`, full run by 1:20.\n\n## 11. Demo script and limits\n\n**Limits to state first (at 0:30):** four fins and a phone torch, not a facade in the sun. Light stands in for heat; we measured no heat or energy. Readings are sensor units, not lux. No air-con is connected. A six-line rule table decides; a cloud AI only counts people and jackets, when we press a key.\n\n|Time|What happens|\n|---|---|\n|0:00|Hand the judge the lit phone: \"This is the sun. Hold it on any sun spot.\" Each window squints differently|\n|0:50|Judge holds ORDINARY WINDOW: fins open, the reading jumps; release, it falls back|\n|1:30|Helper leaves the cross; Space; fins 3 and 4 shut. \"It can only do this because the camera said the room is empty\"|\n|2:20|Helper returns in a jacket; Space; fins reopen; the screen asks \"Raise 24 to 25?\" Judge presses A. \"About 10% of cooling energy per degree is the government's rule of thumb, not ours\"|\n|3:10|User: a facilities manager whose glass building has motorised blinds; we add per-window sensing and eyes. Never say \"first\"|\n|3:40|Questions: Joash on AI, Ethan on hardware|\n",
+  "request_list": [
+   {
+    "item": "Micro servos, SG90 size, the 180-degree positional kind (not continuous rotation), each with its bag of plastic arms and screws",
+    "quantity": "5 (get 1 immediately if the rest take time; take a 6th if offered; 2 or 3 still makes a demo)",
+    "ask_whom": "Organisers' help desk, in person, with a hand sketch (a box, four windows, one servo under each) and the opening slide that lists a servo in every hackpack",
+    "one_line_reason": "Four window fins plus one spare, because a first-timer will strip a gear or glue one solid and it cannot be replaced today."
+   },
+   {
+    "item": "Hot glue gun and glue sticks",
+    "quantity": "1 gun, about 5 sticks",
+    "ask_whom": "Organisers (on request); the FabLab if they have none",
+    "one_line_reason": "Fixes servos, blades, sensors and walls so the model survives being carried to the booth."
+   },
+   {
+    "item": "Corrugated cardboard, 3 to 5 mm thick",
+    "quantity": "About 0.7 square metres (two large flattened boxes)",
+    "ask_whom": "FabLab, before 5:30pm; the hackpack boxes as a last resort",
+    "one_line_reason": "Every wall, the room floor, the lid, six blades and the one-room test bay."
+   },
+   {
+    "item": "Hand tools and consumables: penknife, steel ruler, cutting mat, small cross-head screwdriver, masking tape, black tape, white A4 paper, a thick marker",
+    "quantity": "1 of each; about 8 sheets of paper",
+    "ask_whom": "FabLab hand tools; organisers for tape and paper if the FabLab is short",
+    "one_line_reason": "Straight cuts and small holes, the servo arm screws, wire labels, sealing light leaks, white room lining and the cards for the booth."
+   },
+   {
+    "item": "Stiff base board, about 45 x 30 cm (a 5 to 6 mm plywood or MDF offcut)",
+    "quantity": "1",
+    "ask_whom": "FabLab, today before 5:30pm (it shuts at noon on Sunday)",
+    "one_line_reason": "On Sunday morning everything is glued to one rigid base so no wire pulls loose on the walk to the Campus Centre."
+   },
+   {
+    "item": "Phone charger rated 1 A or more, with a micro-USB cable",
+    "quantity": "1",
+    "ask_whom": "Teammates first; organisers if nobody has one",
+    "one_line_reason": "Powers the servos through a second board so servo current never passes through the board running the program; a spare laptop USB port is the fallback."
+   },
+   {
+    "item": "Light sensor (photoresistor) modules",
+    "quantity": "4, one from each hackpack",
+    "ask_whom": "Teammates: count them now, and check the two kits handed to the Sunday-only members",
+    "one_line_reason": "One per room, and there is no fifth, so a missing kit means one fewer window."
+   },
+   {
+    "item": "Spare kit parts: a second board, a second breadboard, about 20 pin-to-pin and 18 socket-to-pin jumper wires, 1 push button module",
+    "quantity": "Pooled from the four hackpacks",
+    "ask_whom": "Teammates",
+    "one_line_reason": "The second board and breadboard are the separate servo power feed; each sensor and each servo needs 3 wires; the button is ORDINARY WINDOW."
+   },
+   {
+    "item": "Capacitor, 470 to 1000 microfarads, 10 V or more (optional)",
+    "quantity": "1",
+    "ask_whom": "FabLab electronics bench",
+    "one_line_reason": "Goes across the servo power rails (striped leg to ground) if the board restarts when fins move; not verified as needed."
+   },
+   {
+    "item": "AI key and install decisions",
+    "quantity": "1 key; yes or no to pip install pyserial and pip install anthropic",
+    "ask_whom": "Ethan decides, before lunch",
+    "one_line_reason": "The camera needs a vision model; claiming the Claude credit links a Console organisation and cannot be undone, and both installs need his OK."
+   },
+   {
+    "item": "Booth facts for Sunday",
+    "quantity": "4 questions",
+    "ask_whom": "Organisers, with /ask in the Telegram bot",
+    "one_line_reason": "Table size, a power socket, a wall behind the booth and whether a webcam with a sign is allowed decide where the camera and the floor cross go."
+   },
+   {
+    "item": "Bright, bulky jacket or hoodie",
+    "quantity": "1, the same one today and on Sunday",
+    "ask_whom": "Whichever teammate has one in the room today",
+    "one_line_reason": "Tonight's test photos and Sunday's demo must use the same jacket; a thin dark layer is the hardest case for the camera."
+   }
+  ],
+  "first_three_actions": [
+   "Ethan, right now: walk to the organisers' desk with a hand sketch (a box, four windows, one servo under each) and ask for 5 micro servos (SG90 size, 180-degree positional, with their arms and screws; at least one handed over on the spot) plus a hot glue gun and 5 sticks. No 3D design is needed for this. On the way, count the light sensor modules across the four kits (4 needed) and ask teammates for a phone charger (1 A or more) with a micro-USB cable.",
+   "Ethan and Joash, 15 minutes before lunch: read sections 4 and 5 of the plan together and agree them (the pin table, the JSON line, the commands, zones 1 to 4 left to right). Create firmware/ on Ethan's laptop and app/ on Joash's laptop, each holding CLAUDE.md and AGENTS.md with the supplied instruction text. Ethan decides the AI key and says yes or no to pip install pyserial and pip install anthropic.",
+   "Start both coding agents before going to lunch. Ethan's copies the compile-checked sketch (C:\\Users\\ethan\\AppData\\Local\\Temp\\claude\\28fd1c197c95d052\\dd86d4b8-dea1-44b4-9506-2d0e4c7ec595\\scratchpad\\fins_contract_check\\fins_contract_check.ino) into firmware/, compiles it and uploads it to board A on COM4 so the JSON line prints with nothing wired. Joash's builds the fake board and the first page in app/."
+  ],
+  "decision_gates": [
+   {
+    "time": "1:00pm",
+    "check": "At least one servo and the glue gun are in hand; board A prints the JSON line five times a second with nothing wired; both builders have agreed the pin table and the protocol (plan sections 4 and 5).",
+    "if_it_fails": "No servo: one person goes back to the organisers' desk in person with the sketch and the slide. Meanwhile run the light test with a loose blade held by hand, which needs no servo. If there is still no servo at 3pm, stop making blades: the page draws the fins from the live light sensors and the jacket and set-point half becomes the main demo. JSON not printing: fix that before any wiring."
+   },
+   {
+    "time": "1:45pm",
+    "check": "Light test on the one-room test bay, reading raw in a serial monitor. Write down four numbers: window covered; hall light with the blade open; torch 10 cm away with the blade open; torch 10 cm away with the blade shut. Pass: 'hall, open' and 'torch, open' differ by 500 or more and neither is within 200 of 0 or 4095; with the blade shut and the torch held 45 degrees to the left, right and above, the reading stays in the bottom fifth of that range. Also note the reading with the torch slid 9 cm and 18 cm sideways.",
+    "if_it_fails": "Reading jammed near 0 or 4095: tape one or two layers of paper over the sensor, or make the window smaller. Shut blade leaks: deepen the rim round the window and widen the lid overhang. Neighbouring windows would see too much torch: tape a black paper tube about 6 cm long and 2 cm wide over the torch. Retest by 2:15pm, then carry on with the best version."
+   },
+   {
+    "time": "2:05pm",
+    "check": "Ethan carries the test bay, board A, his laptop and the 'sun' phone to the Campus Centre (the same time of day as judging) and repeats two readings there: hall light with the blade open, and torch at 10 cm with the blade open. Pass: they differ by 500 or more.",
+    "if_it_fails": "The hall light swamps the torch, so a three-sided cardboard hood (top, back and both ends, open at the front) becomes part of the model from the start; repeat the two readings under it. Bringing the torch closer than 10 cm is the second resort."
+   },
+   {
+    "time": "3:00pm (hard stop 3:30pm)",
+    "check": "One bay holds its light inside the comfort band against the torch, starting from power-on with no laptop program running: 20 torch sweeps, the blade follows every time, and no new boot line appears. Film it on a phone the moment it works.",
+    "if_it_fails": "At 3:30pm the build becomes two bays only (2 and 3). Joash pauses the app and helps with cutting and wiring until one bay works. No camera code is written before this gate passes."
+   },
+   {
+    "time": "4:00pm",
+    "check": "On the demo laptop (Ethan's) the app reads the real board on COM4: the tiles follow the real sensors, pressing 2 shuts a real fin, pressing 2 again reopens it, and closing the app lets the fin reopen by itself within about 10 seconds.",
+    "if_it_fails": "Fix it before anything else; no camera code until it passes. Usual causes: another program holding COM4, the Flask reloader left on, or not waiting 2 seconds after opening the port. If it still fails at 5pm, the page becomes display-only and 'empty' is shown by typing mode 3 empty into a serial monitor."
+   },
+   {
+    "time": "4:45pm",
+    "check": "Bays 2 and 3, fitted in the building, each hold the light against the torch with no restarts.",
+    "if_it_fails": "Stop at two fins. Do not fit bays 1 and 4; label those windows 'ordinary window'. Zone 2 is the always-occupied wing and zone 3 is the camera's wing, so the story is unchanged."
+   },
+   {
+    "time": "6:00pm",
+    "check": "Camera work stops, whatever state it is in. Pass: pressing Space gives the right people count in at least 10 of 12 test photos taken at the cross (with and without the jacket, long sleeves, someone walking behind), each look answering within about 8 seconds.",
+    "if_it_fails": "Sunday's demo uses the keys: 2 for empty or occupied and J for the jacket, under a red CAMERA OFFLINE banner, and the pitch says so first. If only the jacket count is unreliable, keep the people count live and use J for the jacket under a MANUAL badge."
+   },
+   {
+    "time": "8:50pm",
+    "check": "Two timed run-throughs are done (the full script, then one with Wi-Fi off using the keys), the demo part takes under 4 minutes 30 seconds, and the backup video is on both laptops and one phone.",
+    "if_it_fails": "Cut features in the plan's order instead of fixing them, and add nothing new. At 9:00pm everything freezes: no new code, no new glue."
+   }
+  ],
+  "agent_instructions_for_firmware_folder": "# Firmware: window fins on an ESP32-S3\n\nYou write the code. Ethan does the wiring and you cannot see it. He is new to hardware: use plain words, change one thing at a time, and when something physical needs checking, say exactly what to look at. Remind him to unplug both USB cables before he moves a wire.\n\n## Board and tools\n- Board: ESP32-S3-DevKitC-1 v1.1 (module N16R8) on its UART micro-USB port. COM4, 115200 baud.\n- Arduino core: esp32 4.0.0, released 19 Nov 2026. It is newer than most tutorials and probably newer than what you remember. Read the installed examples and headers first and copy their calls:\n  - `C:/Users/ethan/AppData/Local/Arduino15/packages/esp32/hardware/esp32/4.0.0/libraries/ESP32/examples` (AnalogOut/ledcWrite_RGB, AnalogRead, GPIO/BlinkRGB, ResetReason)\n  - `C:/Users/ethan/AppData/Local/Arduino15/packages/esp32/hardware/esp32/4.0.0/cores/esp32` (esp32-hal-ledc.h, esp32-hal-adc.h, esp32-hal-rgb-led.h)\n- Compile after every change: `arduino-cli compile --fqbn esp32:esp32:esp32s3 <sketch folder>`\n- Upload only after Ethan confirms the laptop app and every serial monitor are closed (one program owns COM4): `arduino-cli compile --fqbn esp32:esp32:esp32s3 --upload -p COM4 <sketch folder>`\n- Starting point: if it still exists (it is in a temp folder), copy `C:\\Users\\ethan\\AppData\\Local\\Temp\\claude\\28fd1c197c95d052\\dd86d4b8-dea1-44b4-9506-2d0e4c7ec595\\scratchpad\\fins_contract_check\\fins_contract_check.ino` into this folder. It compiled on this core on 28 Nov 2026, already follows the pins and contract below, and has never run on a board.\n\n## Calls to use\n- Servo: `ledcAttach(pin, 50, 14)` once per pin, then `ledcWrite(pin, duty)`. duty = microseconds x 16384 / 20000: 1000 us = 819, 1500 us = 1229, 2000 us = 1638. Never go outside 500 to 2400 us, or past a fin's trimmed shut and open values.\n- Light: `analogReadResolution(12)`, `analogSetPinAttenuation(pin, ADC_11db)`, `analogRead(pin)` (0 to 4095). Average 16 reads.\n- On-board light: `rgbLedWrite(38, r, g, b)`, with the pin written as 38.\n- Restart reason: `esp_reset_reason()` from `esp_system.h` (1 = power-on, 9 = power dip).\n- Saved settings: `Preferences`. Timing: `millis()`.\n\n## Never\n- ESP32Servo or any other servo library: it does not compile on this core.\n- `ledcSetup` and `ledcAttachPin`: removed from this core. `neopixelWrite`: deprecated.\n- `RGB_BUILTIN` or `LED_BUILTIN`: this board definition points them at GPIO48, but this board's light is on GPIO38.\n- A blocking delay longer than 20 ms in `loop()`, or a blocking serial read (`readStringUntil`, `parseInt`). Delays in `setup()` are fine.\n- Wi-Fi, Bluetooth, a new library, or a pin not listed below, without asking Ethan. GPIO0, 3, 19, 20, 35, 36, 37, 43, 44, 45 and 46 are off limits.\n- Features that were cut: DHT11, a set-point servo, status colours, a second button, extra commands, switching servo pulses off when a fin is still.\n\n## Pins (fixed)\n- Light sensors, zones 1 to 4: GPIO4, 5, 6, 7 (modules powered from 3V3).\n- Fin servos, zones 1 to 4: GPIO11, 12, 13, 14. Servo power comes from a second board on its own breadboard; only signal and ground wires reach this board.\n- Button (ORDINARY WINDOW): GPIO16, `INPUT_PULLUP`. Read its resting level in `setup()`; \"held\" means different from resting.\n- Zones run left to right as the judge sees the model. A constant near the top lists which zones have a servo fitted: start with zone 1 only (the test bay). An unfitted zone reports state `off`.\n\n## Serial contract (the laptop app depends on it; change it only if Ethan and Joash both agree)\nPrint one line every 200 ms:\n\n`{\"t\":51234,\"light\":[52,47,91,8],\"raw\":[2100,1930,3650,410],\"fin\":[60,55,20,0],\"mode\":[\"occ\",\"occ\",\"occ\",\"empty\"],\"state\":[\"in\",\"in\",\"move\",\"shut\"],\"lo\":35,\"hi\":65,\"btn\":0}`\n\n- `light`: 0 to 100 from that zone's stored dark and bright readings; it must work whichever way the sensor reads. `raw`: 0 to 4095. `fin`: 0 shut to 100 open, mapped onto that servo's trimmed pulses. `btn`: 1 while held.\n- `state`: `in`, `move`, `low` (fully open, still too dark), `high` (fully shut, still too bright), `shut`, `man`, `open` (button held), `off`.\n- Events: `{\"ev\":\"boot\",\"fw\":\"fins-1\",\"reason\":1}` once at start; `{\"ev\":\"ack\",\"cmd\":\"...\"}` or `{\"ev\":\"err\",\"cmd\":\"...\"}` after every command.\n\nCommands, lower case, each ending in a newline:\n- `mode <1-4|all> <occ|empty|man>`\n- `fin <1-4|all> <0-100>` (also sets man)\n- `cal dark` (every zone's current reading becomes 0)\n- `cal bright <n>` (zone n's current reading becomes 100)\n- `trim <n> <shut_us> <open_us>` (shut may be the larger number if the servo turns the other way)\n- `band <lo> <hi>`\n- `save` (calibration, trim and band survive power-off)\n\n## Behaviour\n- Every zone starts in `occ`, so the fins work with no laptop.\n- Handle one zone every 75 ms in turn: each fin decides every 300 ms and no two servos step in the same instant.\n- `occ`: decide on the fresh 16-sample average, with no smoothing. Above `hi` close, below `lo` open, inside do nothing. Step 5 when more than 15 outside the band, otherwise 2. When the direction changes, wait 600 ms before the first step. No \"freeze after several reversals\" rule. The band starts at 35 to 65; all of these are starting values to tune with Ethan on one bay.\n- `empty`: go to 0 in steps of 10. `man`: go to the commanded value in steps of 10 and stay.\n- Button held: every fitted fin goes to 100 at once. Released: back to its mode.\n- A zone in `empty` returns to `occ` when no `mode` command has arrived for 10 seconds.\n- Keep the servo pulses on all the time.\n\n## Bring-up order (prove each step before the next)\n1. Nothing wired: JSON lines appear five times a second.\n2. One light sensor on GPIO4: `raw` changes when it is covered or lit.\n3. One servo on GPIO11, powered from the second board: `fin 1 0`, `fin 1 100`, then `trim`. No new boot line should appear; reason 9 means the power dipped.\n4. One closed loop with the torch. Tune it here.\n5. More zones, then `cal dark`, `cal bright n`, `save`.\n",
+  "agent_instructions_for_app_folder": "# Laptop app: the screen, the rules and the eyes\n\nJoash is new to this: use plain words and small steps. This is one Python program (Flask), started with `python app.py`, with one page at `http://localhost:5000`. It is developed on Joash's laptop against a fake board, then copied to Ethan's laptop, which runs the demo with the real board on COM4.\n\n## Rules that do not bend\n1. **One program owns the serial port.** Only `board.py` opens it. Run Flask with `debug=False, use_reloader=False`: the reloader starts the program twice and the second copy cannot open the port. The app must be stopped before any firmware upload.\n2. **Build against the fake feed first.** `config.PORT = \"fake\"` selects a fake board that prints the same lines and obeys the same commands as the real one, including the 10-second reopen, a pretend torch and a pretend button. Everything must work on `\"fake\"` before `\"COM4\"` is tried, and the fake stays as the fallback.\n3. **No live AI in the decision.** `brain.py` is a plain rule table. The vision model only returns counts. If its answer fails, takes more than 8 seconds, is refused or says unsure, the east wing counts as occupied.\n4. **The board owns the light scale and the comfort band.** Show `light`, `lo` and `hi` as sent. Never recompute light from `raw` and never send targets.\n5. **No percent sign on any light number.** Label them \"sensor reading, not lux\".\n6. Nothing loads from the internet. No image is written to disk. The API key is read from the environment variable `ANTHROPIC_API_KEY`, never from a file.\n7. Ask before installing anything. Needed later: `pyserial` (real board) and `anthropic` (vision).\n8. Cut, do not build: AI-written sentences, voice, a second camera zone, automatic looking, logs, graphs, temperatures, energy or dollar figures.\n\n## Files\n`config.py`; `board.py` (`FakeBoard` and `SerialBoard` with the same two methods, `latest()` and `send(line)`); `brain.py`; `ai.py`; `app.py`; `templates/index.html`.\n\n## Serial contract (must match the firmware exactly)\n115200 baud. The board prints one line every 200 ms:\n\n`{\"t\":51234,\"light\":[52,47,91,8],\"raw\":[2100,1930,3650,410],\"fin\":[60,55,20,0],\"mode\":[\"occ\",\"occ\",\"occ\",\"empty\"],\"state\":[\"in\",\"in\",\"move\",\"shut\"],\"lo\":35,\"hi\":65,\"btn\":0}`\n\n- Lists are zones 1 to 4, left to right as the judge sees the model. `light` 0 to 100, `raw` 0 to 4095, `fin` 0 shut to 100 open, `btn` 1 while the ORDINARY WINDOW button is held.\n- `state`: `in`, `move`, `low`, `high`, `shut`, `man`, `open`, `off` (grey out an `off` tile).\n- Event lines have an `ev` key (`boot`, `ack`, `err`). Skip any line that fails `json.loads`.\n- Commands: `mode <1-4|all> <occ|empty|man>`, `fin <1-4|all> <0-100>`, `cal dark`, `cal bright <n>`, `trim <n> <shut> <open>`, `band <lo> <hi>`, `save`.\n- After opening the real port, wait 2 seconds (opening it restarts the board). If no line arrives for 3 seconds, show BOARD SILENT and keep retrying.\n- While the east wing should be empty, re-send `mode 3 empty` and `mode 4 empty` every 2 seconds; the board reopens a zone after 10 seconds of silence.\n\n## Zones and the rule table\nWest wing is zones 1 and 2: always occupied, never sent a mode. East wing is zones 3 and 4.\n1. No look yet, or the last look failed or was unsure: east wing occupied, no set-point change.\n2. 0 people: send `mode 3 empty` and `mode 4 empty`, and keep re-sending.\n3. 1 or more people: send `mode 3 occ` and `mode 4 occ`, and stop re-sending.\n4. Jackets on at least half of the people (and at least 1 person), nothing pending, set-point below 26: show \"Raise 24 to 25 °C?\" and wait up to 30 seconds.\n5. A pressed: set-point up 1, with the time shown.\n6. D pressed, or 30 seconds pass: no change.\n\nThe set-point starts at 24 and is only a number on the screen.\n\n## Keys\n`2` toggle east wing empty or occupied by hand (MANUAL badge). `J` toggle \"jacket seen\" by hand (MANUAL badge). `Space` look now. `A` approve. `D` decline. `R` reset (set-point 24, east wing occupied, badges cleared, `mode all occ`).\n\n## Screen (one page, readable from 2 metres)\n- Top: one sentence, chosen from six stored sentences.\n- Four window tiles: a light bar 0 to 100 with the `lo` to `hi` band marked, the fin drawn from `fin`, the mode and state.\n- Three-reading panel for window 3: \"ordinary window\" (light once `btn` has been 1 for 4 seconds), \"fin managing\" (light 4 seconds after `btn` returns to 0), \"fin shut\" (light once zone 3 has been in state `shut` for 4 seconds).\n- Set-point card, with the line \"about 10% of cooling energy per degree: government rule of thumb, not measured\".\n- A small camera preview with the crop box drawn on it and the label \"No images stored. One cropped frame goes to a cloud model; three numbers come back\".\n- Badges: MANUAL, CAMERA OFFLINE (red), BOARD SILENT (red).\n- A text box that sends any typed line to the board (used for calibration).\n\n## Camera (do not start until Joash says gates 4 and 5 have passed)\n- A Start button asks the browser for the camera. Space crops the frame to `config.CROP` (default: the right-hand 40%), shrinks it to a 512 px wide JPEG and posts it to `/look`. One call at a time.\n- `ai.py` uses the official `anthropic` SDK. Read the claude-api skill or the current Anthropic docs before writing the call; do not write it from memory. Model from `config.EYES_MODEL`, default `claude-opus-5-5`; Ethan may switch to `claude-haiku-5-5` (about 40 times cheaper per token) after the test photos. Send one base64 JPEG image block and the prompt, with effort set low. Ask for structured output with three fields: `people` (int), `jackets` (int), `unsure` (bool). Treat a refusal, an error or a wait over 8 seconds as unsure. Print each look's token usage so the cost per look can be read off.\n- Prompt: \"Count only people standing close to the camera: head visible and at least half the image height. Ignore anyone smaller, further back or walking past. jackets = how many of those people are wearing a jacket, hoodie, cardigan, blazer or coat. A shirt alone, or a jacket being carried, does not count. If you cannot tell, set unsure to true.\"\n"
+ }
+}

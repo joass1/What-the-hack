@@ -1,0 +1,386 @@
+          THE 8TH EDITION OF
+
+        WHAT THE HACK
+
+DREAM BIG, HACK BIGGER!
+WHAT IS "WHAT THE HACK"?!
+
+A HARDWARE &      OPEN TO
+   SOFTWARE   SECONDARY,
+ HACKATHON    TERTIARY AND
+
+                    NSFS
+
+ PROBLEM-      A CHANCE TO
+SOLVING FOR   NETWORK WITH
+
+ DIFFERENT         FELLOW
+   THEMES      PARTICIPANTS
+PPaarrttiicciippaannttss ccaann cchhoooossee oonnee ooff tthheessee!!
+
+ THEMES
+
+    HUMAN     AUTONOMOUS         GREEN
+INTELLIGENCE  INTELLIGENCE  INTELLIGENCE
+THANK YOU TO THE 2026
+        SPONSORS!
+SAFETY BRIEFING
+GENERAL
+
+FIRST AID KITS ARE  INFORM OUR VOLUNTEERS
+AVAILABLE IN EVERY   IF ANY INJURIES OCCUR
+                    (INCLUDING MINOR ONES!)
+    THINK TANK
+
+Note: There is at least 1 volunteer stationed at every Think Tank!
+        EMERGENCY
+
+In the event of an emergency:
+     Call 999/995 immediately, and proceed
+     to inform the organisers
+     SUTD security: 6303 6666
+     Organisers: located at Root Cove @
+     Building 2, Level 3 (2.311A)
+FIRE EVACUATION PLAN
+
+Remain calm in the                                                         Student Housing
+event that the fire
+alarm is activated                                                                          ASSEMBLY AREA
+Crew will be on
+standby to guide                                    Building                                     Sports and
+Assembly Area is the                                   Building                             Recreation Centre
+Sports Field, Sports
+and Recreation                       Building                    Building                                      sports
+Centre                                                                                                          field
+
+                      MRT
+
+                      YOU ARE HERE!
+HOW TO CONTACT US?
+
+IN PERSON              LOCATION                TELEGRAM
+                                               CHANNEL!
+
+Approach any of        During event
+ our volunteers        hours, find us at:
+and we will help!  OR                      OR
+
+                       Building 1,
+You can tele           Level 3 Bridge
+@DhyeyaAnand
+FABLAB FACILITIES
+FABLAB ACCESS
+
+  OPENING HOURS:       NON-SUTD STUDENTS WILL
+    9AM-5:30PM          NEED TO USE EQUIPMENT
+                       UNDER THE SUPERVISION
+ITEMS CANNOT BE LEFT
+OVERNIGHT IN THE LAB.    OF OUR VOLUNTEERS
+
+ACCESS TO: 3D PRINTERS, LASER CUTTERS, BANDSAW, DRILL PRESS,
+       SANDER, SOLDERING STATION, BASIC HAND TOOLS, ETC.
+  FABLAB DRESS CODE
+
+Must wear long
+pants and covered
+shoes
+Long hair must be
+tied up
+Must use provided
+safety goggles when
+using power tools
+RULES & REGULATIONS
+
+Participants are only allowed to work in  FABLAB HOUSE RULES
+Fablab in the presence of a Fabrication
+Assistant.
+All development of electrical equipment
+must be inspected by Fabrication
+Assistants.
+Keep your working area neat, clean and
+safe at all times. If you see any mess
+nearby, help to clean it up.
+         3D PRINTER
+
+Model: Bambu P1S (6 available)
+Slicer: Bambu Studio
+How to use?
+
+  1.Provide .stl files to the fabrication
+     assistants in the Fablab. (APPROACH
+     YOUR DESIGN FACILITATOR TO HELP)
+
+  2.STL files will be sliced into .gcode files
+  3.Choose colour (Black or White)
+Note: Printers are given on first-come-
+first-serve basis, prepare your prints early!
+       LASER CUTTER
+
+Model: AEON Nova 10 Laser Cutter
+Working Area: 980 x 680mm
+Materials: Acrylic, Wood (thickness and
+size subject to availability)
+How to use?
+
+  1.Prepare .dxf files or .dwg files
+     beforehand for cutting (Done using
+     Adobe Illustrator or Fusion 360)
+
+  2.Use with supervision of student
+     volunteers if not trained
+BANDSAW, DRILL PRESS, SANDER
+
+Request for
+assistance always
+When not in use, turn
+off and return tools
+SOLDERING IRON
+
+Use with supervision  FUME EXTRACTOR                            HELPING HANDS
+from fabrication                      SOLDERING IRON
+assistants
+Wear safety goggles
+when in use
+SCROLL SAW & ACRYLIC BENDER
+
+Use with supervision                       SCROLL SAW
+from fabrication      ACRYLIC BENDER
+assistants
+Wear safety goggles
+when in use
+       HAND TOOLS
+
+Assorted hand tools are provided
+Wear safety goggles when in use
+Be careful when using them
+Always seek assistance
+Return when done, please don't hog
+tools!
+GETTING TO THE FABLAB
+DIRECTIONS
+DIRECTIONS
+DIRECTIONS
+DIRECTIONS
+DIRECTIONS
+DIRECTIONS
+DIRECTIONS
+DIRECTIONS
+DIRECTIONS
+RESOURCES &
+DELIVERABLES
+HACKPACK RESOURCES
+
+                                      Each pack consists of:
+                                           ESP32-S3
+                                           Mircro Servo
+                                           Wires
+                                           USB cable
+                                           Breadboard
+
+                                      And an additional sensor kit filled with 37
+                                      sensors for you to use
+ESP32 TOOLTIPS
+
+  USB/UART INTERFACE          BOARD SELECTION
+
+Defaults to USB on Arduino   Select either ESP32S3
+IDE, try UART if USB upload  Dev Module to connect
+                              using the Arduino IDE
+  fails, set Tools>Upload
+   Mode UART/Hardware
+
+                CDC
+
+           PSRAM                  FLASH SIZE
+
+ The provided ESP32 has               For the
+extra external PSRAM you     ESP32-S3-N32R16V,
+                             increase Flash size to
+         can use, set        16MB on Arduino IDE
+Tools>PSRAM>OPI PSRAM
+                               Tools>Flash Size
+HACKING SPACES
+
+5% Braincells  Cocomelon                       THINK TANK 1
+Bananna        Coding Capybaras
+Capybara       Ghetto                           @ Building 1 Level 3
+
+DESIGN MENTOR:
+
+    Akhila Mokkapati & Wong Mei Ling Jennifer
+HACKING SPACES
+
+  init to win it      MUNCHIES        THINK TANK 2
+  autobots            Nandos Lovers
+  Little Einsteins    P0rS0rJ33n_007    @ Building 1 Level 3
+
+DESIGN MENTOR:
+
+    Ayushi & Haasini
+HACKING SPACES
+
+pillfrowaa          Waffles Institute
+
+untech async        Certified LARPers  THINK TANK 3
+
+Vadapav Innovation                       @ Building 1 Level 3
+
+DESIGN MENTOR:
+
+    Akshitha Gokulraj & Lavanya Gupta
+HACKING SPACES
+
+Slim Shadies      in stem           THINK TANK 9
+Autonomous team
+3                full house           @ Building 1 Level 4
+chadgpt          george's brisket
+
+DESIGN MENTOR:
+
+    Suheera Banu & Nicholas Lukman
+HACKING SPACES
+
+Goated Chads     Robroski           THINK TANK 10
+LeHAFU           Team Buzz Bytes
+one step behind                        @ Building 1 Level 4
+
+DESIGN MENTOR:
+
+    Suheera Banu & Nicholas Lukman
+HACKING SPACES
+
+  Team G                  CTFudders     THINK TANK 22
+  Dana's Devils           Green team 1
+  Chicken Briyani                          @ Building 2 Level 3
+
+DESIGN MENTOR:
+
+    Ho Li Lian & Caitlyn
+HACKING SPACES
+
+  Green team 2  Green team 5  THINK TANK 27
+  Green team 3  Senstinel
+  Green team 4                   @ Building 1 Level 6
+
+DESIGN MENTOR:
+
+    Daniel
+HACKING SPACES
+
+ Situational       The Placeholder  THINK TANK 28
+ Unawareness       Larping Lords
+ SP T1031 Fanclub                      @ Building 1 Level 6
+ SyntaxError
+
+DESIGN MENTOR:
+
+    Daniel
+SCHEDULE - DAY 1
+
+5PM-6PM  Registration
+6PM-7PM  Bento Dinner outside Albert Hong LT1
+7PM-8PM  Opening Briefing and Introduction to Hacking Space
+SCHEDULE - DAY 2
+
+8.30AM  Hacking Spaces Open accompanied by Design Mentors
+
+8.30AM- 10PM Hacking sessions at respective Think Tanks/Fab Lab
+
+12PM-1PM Bento Lunch
+
+6PM - 7PM Bento Dinner
+
+Note: All participants must leave the venue by 10pm!
+SCHEDULE - DAY 3
+
+8.30AM Hacking Spaces Open accompanied by Design Mentors
+
+    12PM  Cut-Off & Submissions on DevPost, FabLab stops operations
+12PM-1PM  Bento Lunch
+
+1PM-1:30PM Set Up for Judging at SUTD Campus Centre
+
+1:30PM-5PM Judging Rotations + Interacting at Campus Centre
+
+5PM-7PM Finals @Auditorium after preliminary results, Closing Ceremony
+
+7PM-9PM Bento Dinner, Network and Enjoy!
+DAY 3 DELIVERABLES
+
+                               Booth Setup by 1.30pm
+                                    Team table number will be confirmed by
+                                    design mentors beforehand
+                                    Attire: WTH Shirt and lanyard
+PRESENTATION FORMAT
+
+ROUND 1                                   FINALS
+
+   Judges will approach every booth, and     Top 3 teams from
+   each team will be given maximum 7min      each category will
+   for their pitch and Q&A                   present in the finals
+                                             5 min presentation,
+                                             2 min Q&A
+PROBLEM STATEMENTS
+        & CRITERIA
+PPaarrttiicciippaannttss ccaann cchhoooossee oonnee ooff tthheessee!!
+
+ THEMES
+
+    HUMAN     AUTONOMOUS         GREEN
+INTELLIGENCE  INTELLIGENCE  INTELLIGENCE
+GREEN            How might we rethink the way we consume,
+  INTELLIGENCE  manage and utilise our everyday resources to
+
+                 minimise waste, reduce our environmental
+                      impact and create more sustainable
+                            communities for the future?
+AUTONOMOUS       How might we develop intelligent systems that
+  INTELLIGENCE  can perceive, understand and interact with their
+
+                   surroundings, independently perform tasks,
+                adapt to changing environments and respond to
+
+                                  unexpected situations?
+HUMAN            How might we overcome everyday challenges
+  INTELLIGENCE  and barriers by creating solutions that empower
+
+                     individuals, improve accessibility, bridge
+                communication gaps and enable people from all
+
+                  walks of life to live, learn and connect better?
+JUDGING CRITERIA
+
+    INNOVATION                        SCALABILITY &                    PRESENTATION &
+                                        FEASIBILITY                           PITCH
+     How clearly is the
+    problem defined?                 Is the solution novel or                Is the solution
+                                      does it apply existing          technically sound? Does
+      Does the team                  ideas in a clever way?
+   demonstrate a deep                 Does it offer a unique            it work as intended?
+  understanding of the               approach compared to                 How complete or
+                                       existing solutions?                 functional is the
+          problem?                   How creatively did the              prototype or MVP?
+     Did they select a
+meaningful and relevant                 team address the               How well is the code or
+                                                                       system architected (if
+ 5 points problem to solve?5 points  5 points problem's constraints?
+                                                                         5 points applicable)?
+                                                     5 points
+                                                                                       5 points
+                   JUDGES
+
+RK Suriya Varshan  Darryl Snow   Justyn Oh
+   Engineer and    Lead Product  Software
+      Manager                    Engineer
+                     Manager
+          HTX                       OGP
+                        OGP
+JUDGES
+
+Bradley Camburn   Anariba Franklin
+ Senior Lecturer   Senior Lecturer
+
+         SUTD             SUTD
+DREAM BIG,
+    HACK BIGGER!
+
