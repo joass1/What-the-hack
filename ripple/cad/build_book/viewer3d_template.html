@@ -1,0 +1,126 @@
+<title>Ripple in 3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: the 3D stage takes the width; a step rail beside it (below it on phones). */
+:root {
+  --bg: #eef2f1; --panel: #f9fbfa; --fg: #17222a; --muted: #56656d; --rule: #cad4d5;
+  --accent: #cf3f2a; --chip: #e3e9ea; --chip-on: #17222a; --chip-on-fg: #f9fbfa;
+  --scene-bg: #e7ecec; --wood: #e3c28c; --wood-edge: #8a6a3c; --burn: #5b3b1a;
+  --acr: #9ccfe6; --acr-edge: #3a88ad; --frost: #eaf6fb; --frost-on: #ffd27a;
+  --table: #cfd6d6; --grid: #b9c3c4; --pcb: #1d3b34; --servo: #2f5fb8; --dark: #2a2f33;
+  --board-white: #f3f2ec; --radio: #2a63c4; --ir: #cf3f2a; --person: #8fa1a8;
+  --font-display: "Barlow Condensed", "Arial Narrow", sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0f1518; --panel: #151d21; --fg: #e2e9ec; --muted: #93a4ab; --rule: #2b373d;
+    --accent: #ff6b53; --chip: #1f292e; --chip-on: #e2e9ec; --chip-on-fg: #0f1518;
+    --scene-bg: #121a1e; --wood: #c9a46a; --wood-edge: #5e4526; --burn: #3b2410;
+    --acr: #7fc0dd; --acr-edge: #8fd0ee; --frost: #d9eef7; --frost-on: #ffcf70;
+    --table: #26313a; --grid: #2f3b42; --pcb: #1f4a40; --servo: #3d6fcc; --dark: #15191c;
+    --board-white: #d9d8d0; --radio: #6ea3ff; --ir: #ff6b53; --person: #5f7077;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0f1518; --panel: #151d21; --fg: #e2e9ec; --muted: #93a4ab; --rule: #2b373d;
+  --accent: #ff6b53; --chip: #1f292e; --chip-on: #e2e9ec; --chip-on-fg: #0f1518;
+  --scene-bg: #121a1e; --wood: #c9a46a; --wood-edge: #5e4526; --burn: #3b2410;
+  --acr: #7fc0dd; --acr-edge: #8fd0ee; --frost: #d9eef7; --frost-on: #ffcf70;
+  --table: #26313a; --grid: #2f3b42; --pcb: #1f4a40; --servo: #3d6fcc; --dark: #15191c;
+  --board-white: #d9d8d0; --radio: #6ea3ff; --ir: #ff6b53; --person: #5f7077;
+  color-scheme: dark;
+}
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 15px; line-height: 1.5; }
+.wrap {
+  max-width: 1320px; margin: 0 auto; display: grid; gap: 18px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 22px 40px;
+}
+.masthead { display: grid; gap: 6px; }
+.eyebrow { font-family: var(--font-display); letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin: 0; }
+h1 { font-family: var(--font-display); font-weight: 600; text-transform: uppercase; font-size: clamp(2rem, 5vw, 3rem); line-height: 1; margin: 0; }
+.lede { color: var(--muted); margin: 0; max-width: 72ch; }
+.stage { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 16px; align-items: start; }
+.viewport { position: relative; min-width: 0; height: min(74vh, 760px); min-height: 420px; border: 1px solid var(--rule); border-radius: 8px; overflow: hidden; background: var(--scene-bg); }
+.viewport canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.labels { position: absolute; inset: 0; pointer-events: none; }
+.tag {
+  position: absolute; left: 0; top: 0; transform: translate(-50%, -100%); white-space: nowrap;
+  font-size: 12px; font-weight: 600; color: var(--fg); background: var(--panel); border: 1px solid var(--rule);
+  padding: 2px 7px; border-radius: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.08);
+}
+.tag::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 1px; height: 5px; background: var(--muted); }
+.hint { position: absolute; left: 10px; bottom: 10px; font-size: 12px; color: var(--muted); background: var(--panel); border: 1px solid var(--rule); border-radius: 4px; padding: 3px 8px; }
+.nogl { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; color: var(--muted); }
+.rail { display: grid; gap: 14px; min-width: 0; }
+.group { display: grid; gap: 8px; background: var(--panel); border: 1px solid var(--rule); border-radius: 8px; padding: 12px; }
+.group h2 { font-family: var(--font-display); font-size: 1.05rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin: 0; font-weight: 600; }
+.steps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.steps button, .seg button {
+  font: inherit; font-size: 0.86rem; text-align: left; border: 1px solid var(--rule); background: var(--chip); color: var(--fg);
+  border-radius: 6px; padding: 7px 9px; cursor: pointer; display: flex; gap: 7px; align-items: baseline;
+}
+.steps button .n { font-family: var(--font-display); font-weight: 700; color: var(--accent); min-width: 1.1em; }
+.steps button[aria-pressed="true"], .seg button[aria-pressed="true"] { background: var(--chip-on); color: var(--chip-on-fg); border-color: var(--chip-on); }
+.steps button[aria-pressed="true"] .n { color: var(--chip-on-fg); }
+.steps button:hover, .seg button:hover { border-color: var(--muted); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--radio); outline-offset: 2px; }
+.steps .wide { grid-column: 1 / -1; }
+.slider { display: grid; gap: 4px; font-size: 0.86rem; }
+.slider input { width: 100%; accent-color: var(--accent); }
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.seg button { justify-content: center; }
+.info h3 { font-family: var(--font-display); font-weight: 600; font-size: 1.35rem; margin: 0; }
+.info p { margin: 0; color: var(--muted); }
+.info ol { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.foot { color: var(--muted); font-size: 0.82rem; }
+code { font-family: var(--font-mono); font-size: 0.85em; background: var(--chip); padding: 0 0.3em; border-radius: 3px; }
+@media (max-width: 900px) {
+  .stage { grid-template-columns: 1fr; }
+  .viewport { height: 62vh; min-height: 360px; }
+}
+</style>
+<div class="wrap">
+  <header class="masthead">
+    <p class="eyebrow">CTFudders · What The Hack 2026</p>
+    <h1>Ripple in 3D</h1>
+    <p class="lede">Every wooden and acrylic part is the real laser-cut outline, at its real thickness (5 mm plywood, 3 mm acrylic). Pick a step, then pull the parts apart with the slider to see how they fit.</p>
+  </header>
+  <div class="stage">
+    <div class="viewport" id="viewport">
+      <canvas id="c" aria-label="3D model of the Ripple booth"></canvas>
+      <div class="labels" id="labels"></div>
+      <div class="hint">Drag to turn · scroll or pinch to zoom · right-drag or two fingers to move</div>
+    </div>
+    <aside class="rail">
+      <div class="group">
+        <h2>Show</h2>
+        <div class="steps" id="steps"></div>
+      </div>
+      <div class="group">
+        <label class="slider" for="explode"><span>Pull apart: <strong id="explode-v">0%</strong></span>
+          <input type="range" id="explode" min="0" max="100" value="0"></label>
+        <div><h2>Room is</h2></div>
+        <div class="seg" id="state">
+          <button type="button" data-state="empty" aria-pressed="false">Empty</button>
+          <button type="button" data-state="still" aria-pressed="true">Still</button>
+          <button type="button" data-state="moving" aria-pressed="false">Moving</button>
+        </div>
+      </div>
+      <div class="group info" id="info" aria-live="polite"></div>
+    </aside>
+  </div>
+  <p class="foot">Shapes come from <code>ripple/cad/wood5_acrylic3/</code>. Servos, boards and LEDs are drawn at their usual sizes. The flat drawings are in the build book (<code>ripple/docs/build-book.html</code>).</p>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script>const PARTS = /*PARTS*/;</script>
+<script>
+/*APP*/
+</script>
