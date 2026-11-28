@@ -1,6 +1,10 @@
 # Handoff
 
-> **Direction change, Sat 28 Nov about 2pm (from Joash's laptop).** Joash asked for a more novel idea and it is now being built: **Ripple**, which uses the board's own Wi-Fi radio as a presence sensor that can tell a still person from an empty room. Read `ripple/README.md` first. It needs no servos and no AI key, both of which were blocking the fins idea. Everything below this note describes the earlier front-runner ("Chameleon with eyes") and is kept for reference. Ethan: the README has your three jobs for this afternoon.
+> **Direction change, Sat 28 Nov about 2pm (from Joash's laptop).** The project is now **Ripple**, which uses the board's own Wi-Fi radio as a presence sensor that can tell a still person from an empty room, with a model room that acts on it.
+>
+> **Next, for anyone picking this up:** `git pull`, then read **`ripple/NOW.md`**. It is the live task board and the message board between Joash's agent and Ethan's agent. Ethan's jobs are E1 to E5 there: the FabLab run before 5:30pm, wiring the room board, flashing it, asking for parts, assembling the model.
+>
+> Everything below this note describes the earlier front-runner ("Chameleon with eyes") and is kept for reference only.
 
 Updated Sat 28 Nov 2026, about 1:10pm, on Ethan's laptop at SUTD. Ethan is clearing context and switching to Opus because his usage limit kept hitting. Keep answers short and don't run research or multi-agent workflows unless he asks.
 
