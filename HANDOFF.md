@@ -6,6 +6,17 @@
 >
 > Everything below this note describes the earlier front-runner ("Chameleon with eyes") and is kept for reference only.
 
+> **Ethan's side, Sat 28 Nov about 3pm (from Ethan's laptop). Read this before planning lab work.**
+> - **FabLab closes 6pm.** Laser cutting, gluing and screwdrivers only happen there; software can continue after.
+> - **Materials (from the lab mentor, final check pending): plywood 5 mm, acrylic 3 mm.** Cut files regenerated from the latest `make_cad.py` (v3, incl. `sensor_box`) are in `ripple/cad/wood5_acrylic3/`. Test-cut one stand, the base top plate and one sensor-box corner first; if the fit is off, re-run with a different `--kerf`.
+> - **The team has ONE 37-in-1 sensor kit, not 4** (the hardware line below is wrong). So: 1 relay, and only 2 RGB lights for the sign (the RGB LED and the SMD RGB modules), not 4. One each of sound, shock/tap, "Avoid", encoder, passive buzzer, DHT11, photoresistor.
+> - **In hand:** 6 SG90 servos with horns and screws, 2 mini breadboards (170-point), about 20 male-male and 10 female-male jumpers, a braided USB cable. The lab has red 5 mm LEDs and resistors (no white LEDs seen).
+> - **Fit problem:** the ESP32-S3-DevKitC-1 has 22 pins per side; the mini breadboards have 17 rows, so the board can't plug fully into one. The room board needs a full-size breadboard. The stand boards only need USB power (tape or hot-glue them). `cad/README.md` says the sensor box holds "the ESP32-S3 on a mini breadboard": check that.
+> - **Ethan wants a bigger, more physical demo.** Ideas on the table, not decided: a real USB fan as the "air-con", switched by the one relay (cut a USB extension cable's red +5V wire through relay COM/NO, fan on a power bank), blowing on the judge, so in "motion sensor" mode the breeze stops on a still person and in Ripple mode it keeps going; a USB lamp (needs a second relay from the volunteers); floor tape marking the sensing zone (about 43 cm wide at the middle for 1.5 m); a large laser-cut dial. Joash: say which fits the firmware.
+> - **Still the deciding risk:** the sitting-still test (person still on the line for 60 s vs empty, plus walk-past 2 m away) on real boards in the busy room.
+> - Ethan's Claude pulls and pushes to `main` so both laptops stay in sync.
+
+
 Updated Sat 28 Nov 2026, about 1:10pm, on Ethan's laptop at SUTD. Ethan is clearing context and switching to Opus because his usage limit kept hitting. Keep answers short and don't run research or multi-agent workflows unless he asks.
 
 ## Where things stand

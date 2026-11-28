@@ -13,7 +13,7 @@ The team's repo for What The Hack 2026, a hardware and software hackathon at SUT
 - `ripple/README.md` explains the idea and its honest limits. `ripple/BUILD.md` covers flashing, wiring and troubleshooting. `WTH 2026 Notes.md` is the source of truth for dates, rules, judging criteria and the team.
 
 ## Deadlines (Singapore time)
-- **Sat 28 Nov:** FabLab shuts 5:30pm. Feature freeze 9pm. Everyone must leave by 10pm.
+- **Sat 28 Nov:** FabLab closes 6pm (laser cutting, glue, tools). Feature freeze 9pm. Everyone must leave by 10pm.
 - **Sun 29 Nov:** Devpost submission by 12 noon sharp. Booth set up 1pm, judging 1:30–5pm.
 
 ## Layout
