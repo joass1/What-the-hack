@@ -1,109 +1,79 @@
 // Ripple node: turns the ESP32-S3's own Wi-Fi radio into a presence sensor.
 //
-// Every board runs this same sketch. Each node broadcasts a tiny ESP-NOW
-// packet many times a second and, for every packet it hears from another
-// Ripple node, reads the Channel State Information (CSI): how each of the
-// ~56 Wi-Fi sub-carriers was bent by the room on the way over. People
-// (even still, breathing ones) change that pattern.
+// Every board runs this sketch. A saved "role" decides what it does:
+//   beacon  sends 100 small packets a second. Nothing else.
+//   sensor  reads how each packet from the beacon was bent by the room
+//           (Channel State Information), decides empty / still / moving on
+//           the chip, and broadcasts the verdict.
+//   room    the model room: obeys the sensor's verdict with servos, lights,
+//           relay and buzzer, and sends back its knob and room readings.
 //
-// Core: arduino-esp32 4.0.0 (ESP-IDF 6.1). Board: ESP32-S3-DevKitC-1 (UART port).
-// Compile: arduino-cli compile --fqbn esp32:esp32:esp32s3 ripple/firmware/ripple_node
-//
-// Serial: 921600 baud, text lines.
-//   C,<src>,<seq>,<ms>,<rssi>,<noise>,<len>,<base64 I/Q>   one CSI frame (raw mode)
-//   {"ev":...}                                             events and 1 Hz stats
-// Commands (newline terminated): help | id | ch <1-13> | rate <0-200> |
-//   raw <0|1> | sniff <0|1> | save
+// Core: arduino-esp32 4.0.0 (ESP-IDF 6.1). Board: ESP32-S3-DevKitC-1, UART port.
+//   arduino-cli compile --fqbn esp32:esp32:esp32s3 ripple/firmware/ripple_node
+// Serial: 921600 baud. Type "help".
 
-#include <WiFi.h>
-#include <esp_wifi.h>
-#include <esp_now.h>
 #include <Preferences.h>
 
-static const char *FW_VERSION = "ripple-0.1";
-static const uint8_t LED_PIN = 38;           // on-board RGB LED (v1.1 board)
+#include "detect.h"
+#include "radio.h"
+#if __has_include("room_io.h")
+#include "room_io.h"
+#define HAVE_ROOM_IO 1
+#else
+#define HAVE_ROOM_IO 0
+#endif
+
+static const char *FW_VERSION = "ripple-0.3";
+static const uint8_t LED_PIN = 38;                 // on-board RGB LED (v1.1 board)
 static const uint32_t SERIAL_BAUD = 921600;
-static const uint8_t MAX_PEERS = 6;
-static const uint16_t CSI_MAX_LEN = 256;     // LLTF + HT-LTF, 20 MHz
-static const uint8_t QUEUE_LEN = 24;
-static const uint8_t BROADCAST[6] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-static const char MAGIC[4] = {'R', 'P', 'L', '1'};
+static const uint16_t TX_HZ_BEACON = 100;
+static const uint16_t TX_HZ_OTHER = 25;
+static const uint16_t MIN_LINK_HZ = 20;            // a link slower than this is not used
+static const uint32_t LINK_SILENT_MS = 1500;
+static const uint32_t PEER_PACKET_FRESH_MS = 3000;
+static const uint8_t DET_EVERY_BINS = 2;           // verdict line at 10 Hz
+static const float RIPPLE_FULL_SCALE = 2.5f;       // motion ratio that pins the needle
+static const uint8_t CLIP_LEVEL = 127;
+static const uint16_t PIR_TIMEOUTS_S[] = {5, 10, 20, 30, 60, 120, 300, 600, 900, 1800};
+static const uint8_t PIR_TIMEOUT_COUNT = sizeof(PIR_TIMEOUTS_S) / sizeof(PIR_TIMEOUTS_S[0]);
 
-struct __attribute__((packed)) BeaconPacket {
-  char magic[4];
-  uint8_t node;       // last byte of the sender's MAC
-  uint8_t state;      // sender's presence state (0 empty, 1 still, 2 moving)
-  uint16_t seq;
-  uint32_t uptimeMs;
-};
+enum CalState : uint8_t { CAL_NEEDED = 0, CAL_RUNNING = 1, CAL_DONE = 2 };
+enum LinkKind : uint8_t { LINK_NONE = 0, LINK_PEER = 1, LINK_AMBIENT = 2 };
 
-struct CsiFrame {
-  uint8_t mac[6];
-  int8_t rssi;
-  int8_t noise;
-  uint8_t sigMode;
-  uint16_t len;
-  uint16_t seq;
-  uint32_t ms;
-  int8_t buf[CSI_MAX_LEN];
-};
-
-struct Peer {
-  uint8_t mac[6];
-  bool used;
-  uint32_t frames;      // CSI frames since last stat line
-  int32_t rssiSum;
-  uint32_t lastSeenMs;
-};
-
-// ---- settings (saved with "save") ----
-static uint8_t gChannel = 11;
-static uint16_t gTxRateHz = 100;
+// ---- settings (kept across power-off with "save") ----
+static radio::Settings gRadio;
 static bool gRaw = true;
-static bool gSniff = false;
+static bool gTxRateAuto = true;
+static detect::Config gConfig;
 
-// ---- state ----
+// ---- detection state ----
+static detect::Link gLink;
+static detect::Baseline gBaseline;
+static detect::State gState;
+static CalState gCal = CAL_NEEDED;
+static int gCalBinsLeft = 0;
+static LinkKind gLinkKind = LINK_NONE;
+static uint8_t gLinkMac[6] = {};
+static uint32_t gLinkLastMs = 0;
+static uint32_t gAmbientFrames = 0;
+static float gMotion = 0, gPresence = 0, gMotionRaw = 0, gShadowRaw = 0;
+static bool gHaveInputs = false;
+static uint8_t gBinsSinceDet = 0;
+static uint32_t gClipped = 0, gFramesForRange = 0;
+static uint8_t gPeakForRange = 0;
+static uint8_t gBreathBpm = 0;            // told to us by the laptop, passed on to the room
+
+// ---- room node inputs ----
+static uint8_t gKnobIndex = 1;            // index into PIR_TIMEOUTS_S
+static uint8_t gCalRequest = 0;
+static uint8_t gSeenCalRequest = 0;
+static bool gSeenRoom = false;
+
 static Preferences prefs;
-static uint8_t gMac[6];
-static Peer gPeers[MAX_PEERS];
-static CsiFrame gQueue[QUEUE_LEN];
-static volatile uint8_t gHead = 0;   // written by Wi-Fi task
-static volatile uint8_t gTail = 0;   // written by loop()
-static volatile uint32_t gDropped = 0;
-static volatile uint32_t gCsiTotal = 0;
-static volatile uint32_t gTxOk = 0;
-static volatile uint32_t gTxFail = 0;
-static uint16_t gTxSeq = 0;
-static uint8_t gMyState = 0;
 static char gCmd[64];
 static uint8_t gCmdLen = 0;
 
 // ---------- small helpers ----------
-static bool macEqual(const uint8_t *a, const uint8_t *b) { return memcmp(a, b, 6) == 0; }
-
-static int findPeer(const uint8_t *mac) {
-  for (int i = 0; i < MAX_PEERS; i++) {
-    if (gPeers[i].used && macEqual(gPeers[i].mac, mac)) return i;
-  }
-  return -1;
-}
-
-static int addPeer(const uint8_t *mac) {
-  int idx = findPeer(mac);
-  if (idx >= 0) return idx;
-  for (int i = 0; i < MAX_PEERS; i++) {
-    if (!gPeers[i].used) {
-      memcpy(gPeers[i].mac, mac, 6);
-      gPeers[i].frames = 0;
-      gPeers[i].rssiSum = 0;
-      gPeers[i].lastSeenMs = millis();
-      gPeers[i].used = true;
-      return i;
-    }
-  }
-  return -1;
-}
-
 static size_t base64Encode(const uint8_t *in, size_t n, char *out) {
   static const char T[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   size_t o = 0;
@@ -120,222 +90,457 @@ static size_t base64Encode(const uint8_t *in, size_t n, char *out) {
   return o;
 }
 
-// ---------- Wi-Fi callbacks (run in the Wi-Fi task: keep them short) ----------
-static void onCsi(void *ctx, wifi_csi_info_t *info) {
-  if (!info || !info->buf || info->len == 0) return;
-  gCsiTotal++;
-  if (!gSniff && findPeer(info->mac) < 0) return;   // only frames from Ripple nodes
-  uint8_t next = (gHead + 1) % QUEUE_LEN;
-  if (next == gTail) { gDropped++; return; }
-  CsiFrame &f = gQueue[gHead];
-  memcpy(f.mac, info->mac, 6);
-  f.rssi = info->rx_ctrl.rssi;
-  f.noise = info->rx_ctrl.noise_floor;
-  f.sigMode = info->rx_ctrl.sig_mode;
-  f.len = info->len > CSI_MAX_LEN ? CSI_MAX_LEN : info->len;
-  f.seq = info->rx_seq;
-  f.ms = millis();
-  memcpy(f.buf, info->buf, f.len);
-  gHead = next;
-}
-
-static void onNowRecv(const esp_now_recv_info_t *info, const uint8_t *data, int len) {
-  if (len < (int)sizeof(BeaconPacket)) return;
-  if (memcmp(data, MAGIC, 4) != 0) return;
-  addPeer(info->src_addr);
-}
-
-static void onNowSent(const esp_now_send_info_t *info, esp_now_send_status_t status) {
-  if (status == ESP_NOW_SEND_SUCCESS) gTxOk++; else gTxFail++;
-}
-
-// ---------- beacon task ----------
-static void beaconTask(void *arg) {
-  TickType_t last = xTaskGetTickCount();
-  for (;;) {
-    uint16_t hz = gTxRateHz;
-    if (hz == 0) { vTaskDelay(pdMS_TO_TICKS(100)); last = xTaskGetTickCount(); continue; }
-    BeaconPacket p;
-    memcpy(p.magic, MAGIC, 4);
-    p.node = gMac[5];
-    p.state = gMyState;
-    p.seq = gTxSeq++;
-    p.uptimeMs = millis();
-    esp_now_send(BROADCAST, (const uint8_t *)&p, sizeof(p));
-    vTaskDelayUntil(&last, pdMS_TO_TICKS(1000 / hz));
+static const char *roleName(uint8_t role) {
+  switch (role) {
+    case radio::ROLE_BEACON: return "beacon";
+    case radio::ROLE_SENSOR: return "sensor";
+    case radio::ROLE_ROOM: return "room";
   }
+  return "?";
 }
 
-// ---------- radio setup ----------
-// CSI capture options, changeable live with "csi <lltf> <htltf> <merge> <filter> <manu> <shift>".
-static uint8_t gCsiOpt[6] = {1, 1, 0, 0, 0, 0};
-
-static esp_err_t applyCsiConfig() {
-  wifi_csi_config_t csi = {};
-  csi.lltf_en = gCsiOpt[0];
-  csi.htltf_en = gCsiOpt[1];
-  csi.stbc_htltf2_en = false;
-  csi.ltf_merge_en = gCsiOpt[2];
-  csi.channel_filter_en = gCsiOpt[3];
-  csi.manu_scale = gCsiOpt[4];
-  csi.shift = gCsiOpt[5];
-  csi.dump_ack_en = false;
-  return esp_wifi_set_csi_config(&csi);
+static void applyTxRate() {
+  if (gTxRateAuto) gRadio.txRateHz = gRadio.role == radio::ROLE_BEACON ? TX_HZ_BEACON : TX_HZ_OTHER;
+  radio::setTxRate(gRadio.txRateHz);
 }
 
-static void applyChannel() {
-  esp_wifi_set_promiscuous(true);
-  esp_wifi_set_channel(gChannel, WIFI_SECOND_CHAN_NONE);
-}
-
-static void setPromiscuousFilter() {
-  wifi_promiscuous_filter_t filt = {};
-  filt.filter_mask = gSniff ? (WIFI_PROMIS_FILTER_MASK_MGMT | WIFI_PROMIS_FILTER_MASK_DATA)
-                            : WIFI_PROMIS_FILTER_MASK_MGMT;
-  esp_wifi_set_promiscuous_filter(&filt);
-}
-
-static void radioBegin() {
-  WiFi.mode(WIFI_STA);
-  WiFi.disconnect();
-  esp_wifi_set_ps(WIFI_PS_NONE);
-  esp_wifi_get_mac(WIFI_IF_STA, gMac);
-
-  wifi_country_t country = {};
-  memcpy(country.cc, "SG", 2);
-  country.schan = 1;
-  country.nchan = 13;
-  country.policy = WIFI_COUNTRY_POLICY_MANUAL;
-  esp_wifi_set_country(&country);
-  esp_wifi_set_bandwidth(WIFI_IF_STA, WIFI_BW20);
-
-  setPromiscuousFilter();
-  applyChannel();
-
-  esp_err_t err = esp_now_init();
-  Serial.printf("{\"ev\":\"now_init\",\"err\":%d}\n", (int)err);
-  esp_now_peer_info_t peer = {};
-  memcpy(peer.peer_addr, BROADCAST, 6);
-  peer.channel = 0;
-  peer.ifidx = WIFI_IF_STA;
-  peer.encrypt = false;
-  err = esp_now_add_peer(&peer);
-  // CSI only exists for OFDM frames. ESP-NOW defaults to 1 Mbps (802.11b, no
-  // OFDM), so force 802.11n HT20 MCS0.
-  esp_now_rate_config_t rate = {};
-  rate.phymode = WIFI_PHY_MODE_HT20;
-  rate.rate = WIFI_PHY_RATE_MCS0_LGI;
-  esp_err_t rerr = esp_now_set_peer_rate_config(BROADCAST, &rate);
-  Serial.printf("{\"ev\":\"now_peer\",\"err\":%d,\"rate_err\":%d}\n", (int)err, (int)rerr);
-  esp_now_register_recv_cb(onNowRecv);
-  esp_now_register_send_cb(onNowSent);
-
-  esp_err_t e1 = applyCsiConfig();
-  esp_err_t e2 = esp_wifi_set_csi_rx_cb(onCsi, nullptr);
-  esp_err_t e3 = esp_wifi_set_csi(true);
-  Serial.printf("{\"ev\":\"csi_init\",\"cfg\":%d,\"cb\":%d,\"en\":%d}\n", (int)e1, (int)e2, (int)e3);
-}
-
-// ---------- serial output ----------
-static void printFrame(const CsiFrame &f) {
-  static char b64[(CSI_MAX_LEN / 3 + 1) * 4 + 4];
-  base64Encode((const uint8_t *)f.buf, f.len, b64);
-  Serial.printf("C,%02x%02x,%u,%lu,%d,%d,%u,%s\n", f.mac[4], f.mac[5], f.seq,
-                (unsigned long)f.ms, f.rssi, f.noise, f.len, b64);
-}
-
-static void printStats() {
-  static uint32_t lastCsi = 0, lastOk = 0, lastFail = 0;
-  uint32_t csi = gCsiTotal, ok = gTxOk, fail = gTxFail;
-  Serial.printf("{\"ev\":\"stat\",\"ms\":%lu,\"ch\":%u,\"csi_all\":%lu,\"tx_ok\":%lu,\"tx_fail\":%lu,\"drop\":%lu,\"peers\":[",
-                (unsigned long)millis(), gChannel, (unsigned long)(csi - lastCsi),
-                (unsigned long)(ok - lastOk), (unsigned long)(fail - lastFail),
-                (unsigned long)gDropped);
-  lastCsi = csi; lastOk = ok; lastFail = fail;
-  bool first = true;
-  for (int i = 0; i < MAX_PEERS; i++) {
-    Peer &p = gPeers[i];
-    if (!p.used) continue;
-    int rssi = p.frames ? (int)(p.rssiSum / (int32_t)p.frames) : 0;
-    Serial.printf("%s{\"id\":\"%02x%02x\",\"hz\":%lu,\"rssi\":%d}", first ? "" : ",",
-                  p.mac[4], p.mac[5], (unsigned long)p.frames, rssi);
-    first = false;
-    p.frames = 0;
-    p.rssiSum = 0;
-  }
-  Serial.println("]}");
-}
-
-// In sniff mode: which transmitters are on this channel, and do they give CSI?
-static void sniffAccount(const CsiFrame &f) {
-  int idx = addPeer(f.mac);
-  if (idx < 0) return;
-  gPeers[idx].frames++;
-  gPeers[idx].rssiSum += f.rssi;
-  gPeers[idx].lastSeenMs = f.ms;
-}
-
-// ---------- commands ----------
+// ---------- saved settings ----------
 static void saveSettings() {
   prefs.begin("ripple", false);
-  prefs.putUChar("ch", gChannel);
-  prefs.putUShort("rate", gTxRateHz);
+  prefs.putUChar("ch", gRadio.channel);
+  prefs.putUChar("role", gRadio.role);
+  prefs.putUChar("group", gRadio.group);
+  prefs.putBool("rauto", gTxRateAuto);
+  prefs.putUShort("rate", gRadio.txRateHz);
   prefs.putBool("raw", gRaw);
+  prefs.putBool("amb", gRadio.ambient);
+  prefs.putUChar("amb4", gRadio.ambientMac4);
+  prefs.putUChar("amb5", gRadio.ambientMac5);
+  prefs.putFloat("pir", gConfig.pirTimeoutS);
+  prefs.putFloat("mf", gConfig.motionFactor);
+  prefs.putFloat("sf", gConfig.shadowFactor);
+  prefs.putFloat("rel", gConfig.roomReleaseS);
   prefs.end();
 }
 
 static void loadSettings() {
   prefs.begin("ripple", true);
-  gChannel = prefs.getUChar("ch", gChannel);
-  gTxRateHz = prefs.getUShort("rate", gTxRateHz);
+  gRadio.channel = prefs.getUChar("ch", gRadio.channel);
+  gRadio.role = (radio::Role)prefs.getUChar("role", gRadio.role);
+  gRadio.group = prefs.getUChar("group", gRadio.group);
+  gTxRateAuto = prefs.getBool("rauto", true);
+  gRadio.txRateHz = prefs.getUShort("rate", gRadio.txRateHz);
   gRaw = prefs.getBool("raw", gRaw);
+  gRadio.ambient = prefs.getBool("amb", false);
+  gRadio.ambientMac4 = prefs.getUChar("amb4", 0);
+  gRadio.ambientMac5 = prefs.getUChar("amb5", 0);
+  gConfig.pirTimeoutS = prefs.getFloat("pir", gConfig.pirTimeoutS);
+  gConfig.motionFactor = prefs.getFloat("mf", gConfig.motionFactor);
+  gConfig.shadowFactor = prefs.getFloat("sf", gConfig.shadowFactor);
+  gConfig.roomReleaseS = prefs.getFloat("rel", gConfig.roomReleaseS);
+  prefs.end();
+  if (gTxRateAuto) gRadio.txRateHz = gRadio.role == radio::ROLE_BEACON ? TX_HZ_BEACON : TX_HZ_OTHER;
+}
+
+// The calibrated empty room survives power-off, tagged with the link it belongs to.
+static void saveBaseline() {
+  prefs.begin("ripple", false);
+  prefs.putBytes("base", &gBaseline, sizeof(gBaseline));
+  prefs.putBytes("basemac", gLinkMac, 6);
   prefs.end();
 }
 
+static bool loadBaselineFor(const uint8_t *linkMac) {
+  uint8_t savedMac[6] = {};
+  detect::Baseline saved;
+  prefs.begin("ripple", true);
+  const size_t n = prefs.getBytes("base", &saved, sizeof(saved));
+  prefs.getBytes("basemac", savedMac, 6);
+  prefs.end();
+  if (n != sizeof(saved) || !saved.valid || memcmp(savedMac, linkMac, 6) != 0) return false;
+  gBaseline = saved;
+  return true;
+}
+
+// ---------- detection ----------
+static void startCalibration() {
+  gCal = CAL_RUNNING;
+  gCalBinsLeft = detect::CAL_BINS;
+  Serial.println("{\"ev\":\"cal\",\"state\":\"running\"}");
+}
+
+// Amplitudes of the sub-carriers that carry signal, in ascending frequency.
+// Returns the count (56 for our HT beacons, 51 for access-point beacons, 0 if unusable).
+static int amplitudesOf(const radio::CsiFrame &f, float *amp) {
+  const int8_t *field;
+  int firstNeg, firstPos, lastPos;
+  if (f.len >= 256) { field = f.buf + 128; firstNeg = 36; firstPos = 1; lastPos = 28; }
+  else if (f.len == 128) { field = f.buf; firstNeg = 38; firstPos = 2; lastPos = 26; }
+  else return 0;
+  int n = 0;
+  uint8_t peak = 0;
+  for (int pass = 0; pass < 2; pass++) {
+    const int from = pass == 0 ? firstNeg : firstPos;
+    const int to = pass == 0 ? 63 : lastPos;
+    for (int slot = from; slot <= to; slot++) {
+      const int a = field[2 * slot], b = field[2 * slot + 1];
+      amp[n++] = sqrtf((float)(a * a + b * b));
+      const uint8_t m = max(abs(a), abs(b));
+      if (m > peak) peak = m;
+    }
+  }
+  gFramesForRange++;
+  if (peak >= CLIP_LEVEL) gClipped++;
+  if (peak > gPeakForRange) gPeakForRange = peak;
+  return n;
+}
+
+static void finishCalibration() {
+  detect::Baseline built;
+  if (!gLink.buildBaseline(built)) {
+    gCal = CAL_NEEDED;
+    Serial.println("{\"ev\":\"cal\",\"state\":\"failed\"}");
+    return;
+  }
+  gBaseline = built;
+  gCal = CAL_DONE;
+  saveBaseline();
+  Serial.printf("{\"ev\":\"cal\",\"state\":\"done\",\"motion\":%.4f,\"msig\":%.4f,\"shadow\":%.2f}\n",
+                built.motionMean, built.motionSigma, built.shadowScale);
+#if HAVE_ROOM_IO
+  if (gRadio.role == radio::ROLE_ROOM) room::chirpCalibration();
+#endif
+}
+
+// Called once per closed 50 ms bin of the primary link.
+static void detectTick(float dt) {
+  if (gCal == CAL_RUNNING && --gCalBinsLeft <= 0) finishCalibration();
+  if (!gBaseline.valid && gCal == CAL_NEEDED && gLink.binsHeld() >= detect::CAL_BINS) {
+    gLink.buildBaseline(gBaseline);          // provisional: first 10 s stand in for "empty"
+  }
+  gMotionRaw = gLink.motionLevel();
+  gShadowRaw = gLink.shadowDistance(gBaseline);
+  gHaveInputs = gBaseline.valid && gShadowRaw >= 0 && gCal != CAL_RUNNING;
+  if (gHaveInputs) {
+    gMotion = gMotionRaw / max(detect::motionThreshold(gBaseline, gConfig), 1e-6f);
+    gPresence = gShadowRaw / max(detect::shadowThreshold(gBaseline, gConfig), 1e-6f);
+  }
+  gState = detect::step(gState, gHaveInputs, gMotion, gPresence, dt, gConfig);
+  if (++gBinsSinceDet >= DET_EVERY_BINS) {
+    gBinsSinceDet = 0;
+    printDet();
+  }
+}
+
+static void printDet() {
+  radio::Packet rp;
+  uint32_t age = 0;
+  const bool room = radio::latestFrom(radio::ROLE_ROOM, rp, age) && age < PEER_PACKET_FRESH_MS;
+  const float calProgress = gCal == CAL_RUNNING
+      ? 1.0f - (float)gCalBinsLeft / detect::CAL_BINS : (gCal == CAL_DONE ? 1.0f : 0.0f);
+  Serial.printf("{\"ev\":\"det\",\"st\":%u,\"since\":%.1f,\"m\":%.3f,\"p\":%.3f,\"room\":%d,\"pir\":%d,"
+                "\"pr\":%.1f,\"pw\":%d,\"tmo\":%.0f,\"cal\":%u,\"cp\":%.2f,\"es\":%.0f,\"os\":%.0f,"
+                "\"fo\":%lu,\"pws\":%.0f,\"mr\":%.4f,\"sr\":%.2f,\"link\":\"%02x%02x\"",
+                gState.label, gState.sinceS, gHaveInputs ? gMotion : 0.0f,
+                gHaveInputs ? gPresence : 0.0f, gState.roomOn, gState.pirOn,
+                gState.pirRemainingS, gState.pirWrong, gConfig.pirTimeoutS, gCal, calProgress,
+                gState.emptyS, gState.occupiedS, (unsigned long)gState.falseOffs,
+                gState.pirWasteS, gMotionRaw, gShadowRaw, gLinkMac[4], gLinkMac[5]);
+  if (room && (rp.flags & radio::FLAG_ENV_VALID)) {
+    Serial.printf(",\"tc\":%.1f,\"hu\":%u,\"li\":%u", rp.tempC10 / 10.0f, rp.humidity, rp.light);
+  }
+  Serial.println("}");
+}
+
+static void printFrame(const radio::CsiFrame &f) {
+  static char b64[(radio::CSI_MAX_LEN / 3 + 1) * 4 + 4];
+  base64Encode((const uint8_t *)f.buf, f.len, b64);
+  Serial.printf("%c,%02x%02x,%u,%lu,%d,0,%u,%s\n", f.ambient ? 'A' : 'C', f.mac[4], f.mac[5],
+                f.seq, (unsigned long)f.ms, f.rssi, f.len, b64);
+}
+
+static bool isPrimary(const radio::CsiFrame &f) {
+  if (gLinkKind == LINK_PEER) return !f.ambient && memcmp(f.mac, gLinkMac, 6) == 0;
+  if (gLinkKind == LINK_AMBIENT) return f.ambient;
+  return false;
+}
+
+static void processFrame(const radio::CsiFrame &f) {
+  if (f.ambient) {
+    gAmbientFrames++;
+  } else {
+    const int idx = radio::findPeer(f.mac);
+    if (idx >= 0) {
+      radio::Peer &p = radio::peers()[idx];
+      p.frames++;
+      p.rssiSum += f.rssi;
+      p.lastSeenMs = f.ms;
+    }
+  }
+  if (gRadio.role == radio::ROLE_SENSOR && isPrimary(f)) {
+    float amp[detect::MAX_SUB];
+    const int nsub = amplitudesOf(f, amp);
+    if (nsub > 0) {
+      gLinkLastMs = f.ms;
+      const int closed = gLink.addFrame(f.ms, amp, nsub, f.rssi);
+      if (closed > 0) detectTick(min(closed * detect::BIN_S, 0.5f));
+    }
+  }
+  if (gRaw && !gRadio.sniff && Serial.availableForWrite() > 700) printFrame(f);
+}
+
+// Pick which radio link the verdict is based on: a beacon node if one is
+// heard, else any Ripple node, else the chosen access point.
+static void choosePrimaryLink(uint32_t ambientHz) {
+  radio::Peer *peers = radio::peers();
+  if (gLinkKind == LINK_PEER) {
+    const int idx = radio::findPeer(gLinkMac);
+    if (idx >= 0 && peers[idx].hz >= MIN_LINK_HZ) return;      // keep a healthy link
+  }
+  int best = -1;
+  for (int i = 0; i < radio::MAX_PEERS; i++) {
+    if (!peers[i].used || peers[i].hz < MIN_LINK_HZ) continue;
+    const bool better = best < 0
+        || (peers[i].role == radio::ROLE_BEACON && peers[best].role != radio::ROLE_BEACON)
+        || (peers[i].role == peers[best].role && peers[i].hz > peers[best].hz);
+    if (better) best = i;
+  }
+  LinkKind kind = best >= 0 ? LINK_PEER : (ambientHz >= MIN_LINK_HZ ? LINK_AMBIENT : LINK_NONE);
+  uint8_t mac[6] = {0, 0, 0, 0, gRadio.ambientMac4, gRadio.ambientMac5};
+  if (best >= 0) memcpy(mac, peers[best].mac, 6);
+  if (kind == gLinkKind && memcmp(mac, gLinkMac, 6) == 0) return;
+  gLinkKind = kind;
+  memcpy(gLinkMac, mac, 6);
+  gLink.reset();
+  gBaseline = detect::Baseline();
+  gCal = loadBaselineFor(gLinkMac) ? CAL_DONE : CAL_NEEDED;
+  Serial.printf("{\"ev\":\"link\",\"kind\":%u,\"id\":\"%02x%02x\",\"cal\":%u}\n", kind, mac[4], mac[5], gCal);
+}
+
+// Keep the CSI numbers large enough to be precise but short of clipping.
+static void autoRange() {
+  if (gRadio.role != radio::ROLE_SENSOR || gFramesForRange < 20) return;
+  const bool clipping = gClipped * 50 > gFramesForRange;       // more than 2 %
+  if (clipping && gRadio.csiShift > radio::CSI_SHIFT_MIN) {
+    radio::setCsiShift(--gRadio.csiShift);
+  } else if (!clipping && gPeakForRange < 45 && gRadio.csiShift < radio::CSI_SHIFT_MAX) {
+    radio::setCsiShift(++gRadio.csiShift);
+  }
+  gClipped = 0;
+  gFramesForRange = 0;
+  gPeakForRange = 0;
+}
+
+static void printStats() {
+  static radio::Counters last = {};
+  const radio::Counters now = radio::counters();
+  const uint32_t ambientHz = gAmbientFrames;
+  gAmbientFrames = 0;
+  Serial.printf("{\"ev\":\"stat\",\"ms\":%lu,\"role\":\"%s\",\"ch\":%u,\"csi_all\":%lu,\"tx_ok\":%lu,"
+                "\"tx_fail\":%lu,\"drop\":%lu,\"shift\":%u,\"amb_hz\":%lu,\"peers\":[",
+                (unsigned long)millis(), roleName(gRadio.role), gRadio.channel,
+                (unsigned long)(now.csiAll - last.csiAll), (unsigned long)(now.txOk - last.txOk),
+                (unsigned long)(now.txFail - last.txFail), (unsigned long)now.dropped,
+                gRadio.csiShift, (unsigned long)ambientHz);
+  last = now;
+  radio::Peer *peers = radio::peers();
+  bool first = true;
+  for (int i = 0; i < radio::MAX_PEERS; i++) {
+    radio::Peer &p = peers[i];
+    if (!p.used) continue;
+    p.hz = (uint16_t)p.frames;
+    p.rssi = p.frames ? (int8_t)(p.rssiSum / (int32_t)p.frames) : 0;
+    Serial.printf("%s{\"id\":\"%02x%02x\",\"role\":\"%s\",\"hz\":%u,\"rssi\":%d}", first ? "" : ",",
+                  p.mac[4], p.mac[5], roleName(p.role), p.hz, p.rssi);
+    first = false;
+    p.frames = 0;
+    p.rssiSum = 0;
+  }
+  Serial.println("]}");
+  if (gRadio.role == radio::ROLE_SENSOR) {
+    choosePrimaryLink(ambientHz);
+    autoRange();
+  }
+}
+
+// ---------- what this node broadcasts ----------
+static uint8_t rippleLevel() {
+  if (!gHaveInputs) return 0;
+  const float level = powf(constrain(gMotion / RIPPLE_FULL_SCALE, 0.0f, 1.0f), 0.6f);
+  return (uint8_t)(255.0f * level);
+}
+
+static void fillSensorFields(radio::Packet &p) {
+  p.state = gState.label;
+  p.flags = (gState.roomOn ? radio::FLAG_ROOM_ON : 0) | (gState.pirOn ? radio::FLAG_PIR_ON : 0)
+          | (gState.pirWrong ? radio::FLAG_PIR_WRONG : 0)
+          | (gCal == CAL_RUNNING ? radio::FLAG_CALIBRATING : 0)
+          | (gCal == CAL_DONE ? radio::FLAG_CALIBRATED : 0);
+  p.ripple = rippleLevel();
+  p.breathBpm = gBreathBpm;
+  p.pirRemainingS = (uint16_t)gState.pirRemainingS;
+  p.pirTimeoutS = (uint16_t)gConfig.pirTimeoutS;
+}
+
+// The sensor obeys the room node's knob (timeout) and button (teach the empty room).
+static void sensorHearRoom() {
+  radio::Packet rp;
+  uint32_t age = 0;
+  if (!radio::latestFrom(radio::ROLE_ROOM, rp, age) || age > PEER_PACKET_FRESH_MS) return;
+  if (!gSeenRoom) {
+    gSeenRoom = true;
+    gSeenCalRequest = rp.calRequest;
+  }
+  if (rp.knobTimeoutS >= 2 && (float)rp.knobTimeoutS != gConfig.pirTimeoutS) {
+    gConfig.pirTimeoutS = rp.knobTimeoutS;
+  }
+  if (rp.calRequest != gSeenCalRequest) {
+    gSeenCalRequest = rp.calRequest;
+    startCalibration();
+  }
+}
+
+static void statusLed() {
+  static uint32_t last = 0;
+  if (millis() - last < 100) return;
+  last = millis();
+  radio::Packet sp;
+  uint32_t age = 0;
+  uint8_t label = gState.label;
+  bool calibrating = gCal == CAL_RUNNING;
+  if (gRadio.role != radio::ROLE_SENSOR) {
+    const bool heard = radio::latestFrom(radio::ROLE_SENSOR, sp, age) && age < PEER_PACKET_FRESH_MS;
+    label = heard ? sp.state : (uint8_t)detect::UNKNOWN;
+    calibrating = heard && (sp.flags & radio::FLAG_CALIBRATING);
+  }
+  if (calibrating) { rgbLedWrite(LED_PIN, (millis() / 250) % 2 ? 24 : 0, 0, 24); return; }
+  switch (label) {
+    case detect::EMPTY: rgbLedWrite(LED_PIN, 0, 10, 2); break;
+    case detect::STILL: rgbLedWrite(LED_PIN, 30, 14, 0); break;
+    case detect::MOVING: rgbLedWrite(LED_PIN, 40, 30, 16); break;
+    default: rgbLedWrite(LED_PIN, 0, 0, 12); break;
+  }
+}
+
+// ---------- room role ----------
+#if HAVE_ROOM_IO
+static void roomLoop() {
+  const room::Inputs in = room::poll();
+  if (in.encoderSteps != 0) {
+    gKnobIndex = (uint8_t)constrain((int)gKnobIndex + in.encoderSteps, 0, PIR_TIMEOUT_COUNT - 1);
+    Serial.printf("{\"ev\":\"knob\",\"timeout_s\":%u}\n", PIR_TIMEOUTS_S[gKnobIndex]);
+  }
+  if (in.buttonLongPressed) {
+    gCalRequest++;
+    room::chirpCalibration();
+    Serial.println("{\"ev\":\"button\",\"action\":\"teach\"}");
+  }
+  radio::Packet sp;
+  uint32_t age = 0;
+  const bool heard = radio::latestFrom(radio::ROLE_SENSOR, sp, age) && age < PEER_PACKET_FRESH_MS;
+  room::Command cmd = {};
+  cmd.presence = heard ? (room::Presence)(sp.state & 3) : room::Presence::Unknown;
+  cmd.roomOn = heard ? (sp.flags & radio::FLAG_ROOM_ON) : true;
+  cmd.pirOn = heard ? (sp.flags & radio::FLAG_PIR_ON) : false;
+  cmd.pirWrong = heard && (sp.flags & radio::FLAG_PIR_WRONG);
+  cmd.ripple = heard ? sp.ripple / 255.0f : 0.0f;
+  cmd.breathBpm = heard ? sp.breathBpm : 0;
+  room::apply(cmd);
+
+  radio::Packet out = {};
+  out.knobTimeoutS = PIR_TIMEOUTS_S[gKnobIndex];
+  out.calRequest = gCalRequest;
+  out.flags = in.envValid ? radio::FLAG_ENV_VALID : 0;
+  out.tempC10 = (int16_t)(in.tempC * 10.0f);
+  out.humidity = (uint8_t)in.humidity;
+  out.light = in.light;
+  radio::setOutgoing(out);
+}
+#endif
+
+// ---------- commands ----------
 static void printId() {
-  Serial.printf("{\"ev\":\"id\",\"fw\":\"%s\",\"mac\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"node\":\"%02x%02x\",\"ch\":%u,\"rate\":%u,\"raw\":%d,\"sniff\":%d}\n",
-                FW_VERSION, gMac[0], gMac[1], gMac[2], gMac[3], gMac[4], gMac[5],
-                gMac[4], gMac[5], gChannel, gTxRateHz, gRaw ? 1 : 0, gSniff ? 1 : 0);
+  const uint8_t *m = radio::mac();
+  Serial.printf("{\"ev\":\"id\",\"fw\":\"%s\",\"mac\":\"%02x:%02x:%02x:%02x:%02x:%02x\",\"node\":\"%02x%02x\","
+                "\"role\":\"%s\",\"group\":%u,\"ch\":%u,\"rate\":%u,\"raw\":%d,\"sniff\":%d,\"amb\":%d,"
+                "\"room_io\":%d,\"pir\":%.0f,\"mf\":%.2f,\"sf\":%.2f,\"rel\":%.1f}\n",
+                FW_VERSION, m[0], m[1], m[2], m[3], m[4], m[5], m[4], m[5], roleName(gRadio.role),
+                gRadio.group, gRadio.channel, gRadio.txRateHz, gRaw, gRadio.sniff, gRadio.ambient,
+                HAVE_ROOM_IO, gConfig.pirTimeoutS, gConfig.motionFactor, gConfig.shadowFactor,
+                gConfig.roomReleaseS);
+}
+
+static bool setRoleByName(const char *name) {
+  for (uint8_t r = 0; r <= radio::ROLE_ROOM; r++) {
+    if (strcmp(name, roleName(r)) != 0) continue;
+    gRadio.role = (radio::Role)r;
+    radio::setRole(gRadio.role, gRadio.group);
+    applyTxRate();
+    return true;
+  }
+  return false;
+}
+
+// Commands that take one whole number.
+static bool numberCommand(const char *line) {
+  int v = 0;
+  if (sscanf(line, "ch %d", &v) == 1 && v >= 1 && v <= 13) { gRadio.channel = v; radio::setChannel(v); }
+  else if (sscanf(line, "rate %d", &v) == 1 && v >= 0 && v <= 200) { gTxRateAuto = false; gRadio.txRateHz = v; radio::setTxRate(v); }
+  else if (sscanf(line, "group %d", &v) == 1 && v >= 0 && v <= 255) { gRadio.group = v; radio::setRole(gRadio.role, v); }
+  else if (sscanf(line, "raw %d", &v) == 1) gRaw = v != 0;
+  else if (sscanf(line, "sniff %d", &v) == 1) { gRadio.sniff = v != 0; radio::setSniff(gRadio.sniff); }
+  else if (sscanf(line, "pir %d", &v) == 1 && v >= 2 && v <= 3600) gConfig.pirTimeoutS = v;
+  else if (sscanf(line, "bpm %d", &v) == 1 && v >= 0 && v <= 60) gBreathBpm = v;
+  else if (sscanf(line, "ledger %d", &v) == 1) { gState.emptyS = gState.occupiedS = gState.pirWasteS = 0; gState.falseOffs = 0; }
+  else return false;
+  return true;
+}
+
+// Tuning: "set mf 2.2", "set sf 3.0", "set rel 4".
+static bool tuningCommand(const char *line) {
+  char name[8];
+  float value = 0;
+  if (sscanf(line, "set %7s %f", name, &value) != 2) return false;
+  if (strcmp(name, "mf") == 0) gConfig.motionFactor = value;
+  else if (strcmp(name, "sf") == 0) gConfig.shadowFactor = value;
+  else if (strcmp(name, "rel") == 0) gConfig.roomReleaseS = value;
+  else if (strcmp(name, "ms") == 0) gConfig.motionSigmas = value;
+  else return false;
+  return true;
+}
+
+static bool ambientCommand(const char *line) {
+  unsigned int hex = 0;
+  if (strcmp(line, "amb off") == 0) { gRadio.ambient = false; }
+  else if (sscanf(line, "amb %4x", &hex) == 1) {
+    gRadio.ambient = true;
+    gRadio.ambientMac4 = (hex >> 8) & 0xFF;
+    gRadio.ambientMac5 = hex & 0xFF;
+  } else return false;
+  radio::setAmbient(gRadio.ambient, gRadio.ambientMac4, gRadio.ambientMac5);
+  return true;
 }
 
 static void handleCommand(char *line) {
-  int v = 0;
-  int o[6];
-  if (sscanf(line, "csi %d %d %d %d %d %d", &o[0], &o[1], &o[2], &o[3], &o[4], &o[5]) == 6) {
-    for (int i = 0; i < 6; i++) gCsiOpt[i] = (uint8_t)o[i];
-    esp_wifi_set_csi(false);
-    esp_err_t e = applyCsiConfig();
-    esp_wifi_set_csi(true);
-    Serial.printf("{\"ev\":\"ack\",\"cmd\":\"%s\",\"err\":%d}\n", line, (int)e);
-    return;
-  }
+  bool ok = true;
   if (strcmp(line, "id") == 0) { printId(); return; }
-  if (strcmp(line, "save") == 0) { saveSettings(); Serial.println("{\"ev\":\"ack\",\"cmd\":\"save\"}"); return; }
   if (strcmp(line, "help") == 0) {
-    Serial.println("# commands: id | ch <1-13> | rate <0-200> | raw <0|1> | sniff <0|1> | save");
+    Serial.println("# id | role <beacon|sensor|room> | group <n> | ch <1-13> | rate <0-200> | raw <0|1>");
+    Serial.println("# sniff <0|1> | amb <mac hex4|off> | cal | pir <s> | ledger 0 | bpm <n>");
+    Serial.println("# set <mf|sf|rel|ms> <value> | save | reboot");
     return;
   }
-  if (sscanf(line, "ch %d", &v) == 1 && v >= 1 && v <= 13) {
-    gChannel = (uint8_t)v;
-    applyChannel();
-  } else if (sscanf(line, "rate %d", &v) == 1 && v >= 0 && v <= 200) {
-    gTxRateHz = (uint16_t)v;
-  } else if (sscanf(line, "raw %d", &v) == 1) {
-    gRaw = v != 0;
-  } else if (sscanf(line, "sniff %d", &v) == 1) {
-    gSniff = v != 0;
-    if (gSniff) memset(gPeers, 0, sizeof(gPeers));
-    setPromiscuousFilter();
-  } else {
-    Serial.printf("{\"ev\":\"err\",\"cmd\":\"%s\"}\n", line);
-    return;
-  }
-  Serial.printf("{\"ev\":\"ack\",\"cmd\":\"%s\"}\n", line);
+  if (strcmp(line, "save") == 0) saveSettings();
+  else if (strcmp(line, "reboot") == 0) ESP.restart();
+  else if (strcmp(line, "cal") == 0) startCalibration();
+  else if (strncmp(line, "role ", 5) == 0) ok = setRoleByName(line + 5);
+  else ok = numberCommand(line) || tuningCommand(line) || ambientCommand(line);
+  Serial.printf("{\"ev\":\"%s\",\"cmd\":\"%s\"}\n", ok ? "ack" : "err", line);
 }
 
 static void readSerial() {
   while (Serial.available() > 0) {
-    char c = (char)Serial.read();
+    const char c = (char)Serial.read();
     if (c == '\r') continue;
     if (c == '\n') {
       gCmd[gCmdLen] = 0;
@@ -354,34 +559,39 @@ void setup() {
   delay(300);
   rgbLedWrite(LED_PIN, 0, 0, 20);
   loadSettings();
+  gState.pirRemainingS = gConfig.pirTimeoutS;
   Serial.printf("\n{\"ev\":\"boot\",\"fw\":\"%s\",\"reason\":%d}\n", FW_VERSION, (int)esp_reset_reason());
-  radioBegin();
+#if HAVE_ROOM_IO
+  if (gRadio.role == radio::ROLE_ROOM) room::begin();
+#endif
+  const bool ok = radio::begin(gRadio);
+  Serial.printf("{\"ev\":\"radio\",\"ok\":%d}\n", ok);
   printId();
-  xTaskCreatePinnedToCore(beaconTask, "beacon", 4096, nullptr, 5, nullptr, 1);
-  rgbLedWrite(LED_PIN, 0, 20, 0);
 }
 
 void loop() {
   readSerial();
 
-  while (gTail != gHead) {
-    const CsiFrame &f = gQueue[gTail];
-    if (gSniff) {
-      sniffAccount(f);
-    } else {
-      int idx = findPeer(f.mac);
-      if (idx >= 0) {
-        gPeers[idx].frames++;
-        gPeers[idx].rssiSum += f.rssi;
-        gPeers[idx].lastSeenMs = f.ms;
-      }
+  radio::CsiFrame frame;
+  while (radio::popFrame(frame)) processFrame(frame);
+
+  const uint32_t now = millis();
+  if (gRadio.role == radio::ROLE_SENSOR) {
+    if (gLinkKind != LINK_NONE && now - gLinkLastMs > LINK_SILENT_MS) {
+      gHaveInputs = false;                                  // the link went quiet: do not guess
+      gState = detect::step(gState, false, 0, 0, 0.001f, gConfig);
     }
-    if (gRaw && Serial.availableForWrite() > 600) printFrame(f);
-    gTail = (gTail + 1) % QUEUE_LEN;
+    sensorHearRoom();
+    radio::Packet out = {};
+    fillSensorFields(out);
+    radio::setOutgoing(out);
   }
+#if HAVE_ROOM_IO
+  if (gRadio.role == radio::ROLE_ROOM) roomLoop();
+#endif
+  if (!(HAVE_ROOM_IO && gRadio.role == radio::ROLE_ROOM)) statusLed();
 
   static uint32_t lastStat = 0;
-  uint32_t now = millis();
   if (now - lastStat >= 1000) {
     lastStat = now;
     printStats();
