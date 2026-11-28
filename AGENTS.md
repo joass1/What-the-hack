@@ -2,11 +2,11 @@
 
 The team's repo for What The Hack 2026, a hardware and software hackathon at SUTD (27–29 Nov 2026). Theme: Green Intelligence. Builders: Ethan (board and model) and Joash (laptop app).
 
-**The project is "Chameleon with eyes":** a cardboard model building whose window fins move on servos to hold the light inside at a comfortable level, with the laptop webcam reporting which zone has people and whether they wear jackets.
+**The front-runner project is "Chameleon with eyes"** (not final as of 28 Nov, 1:15pm; Ethan and Joash were still deciding): a cardboard model building whose window fins move on servos to hold the light inside at a comfortable level, with the laptop webcam reporting which zone has people and whether they wear jackets.
 
 ## Start of a session
 - If Ethan says "continue" (or similar), read `HANDOFF.md` and follow its "Next" section.
-- **`Build plan.md` is the plan.** Follow it. The idea, the research and the plan are settled: don't redo research or brainstorming unless Ethan asks.
+- **`Build plan.md` is the plan for the front-runner idea.** Ask Ethan whether the idea is final before assuming it. Don't start research or brainstorming unless he asks.
 - `WTH 2026 Notes.md` is the source of truth for dates, rules, judging criteria and the team.
 
 ## Deadlines (Singapore time)

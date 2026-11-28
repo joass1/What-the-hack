@@ -4,8 +4,8 @@ Updated Sat 28 Nov 2026, about 1:10pm, on Ethan's laptop at SUTD. Ethan is clear
 
 ## Where things stand
 
-- **Idea chosen: "Chameleon with eyes".** A cardboard model building with four window fins on servos that hold the light inside at a comfortable level, plus the laptop webcam to report whether a zone has people and whether they wear jackets. Background is in `Idea shortlist.md`.
-- **The plan is `Build plan.md`.** It has the model's sizes, the wiring table, the board-to-laptop protocol, who does what, a timeline with decision gates, and what to cut. The plan's clock times were written assuming an 11:45am start, so read them as an order of work, not exact times.
+- **The idea is NOT final.** As of 1:15pm Ethan and Joash are still researching and deciding. The front-runner is **"Chameleon with eyes".** A cardboard model building with four window fins on servos that hold the light inside at a comfortable level, plus the laptop webcam to report whether a zone has people and whether they wear jackets. Background is in `Idea shortlist.md`.
+- **`Build plan.md` is the plan for the front-runner.** If they pick a different idea it needs a new plan, though the board setup, wiring rules and deadlines still apply. It has the model's sizes, the wiring table, the board-to-laptop protocol, who does what, a timeline with decision gates, and what to cut. The plan's clock times were written assuming an 11:45am start, so read them as an order of work, not exact times.
 - **Nothing is built yet.** As of 1:10pm:
   - No servos in hand. Ethan sent the organisers a one-shot request: 6 micro servos (4 is the minimum), a hot glue gun, tape, cardboard, a penknife, and a 3D print of `cad/servo_holder_sg90.stl`. Each hackpack was supposed to include a servo (the organisers' slides say so) but none did.
   - One board (board A) works on **COM4**. It still runs a test sketch that blinks its light green and blue.
@@ -22,6 +22,7 @@ Updated Sat 28 Nov 2026, about 1:10pm, on Ethan's laptop at SUTD. Ethan is clear
 
 ## Next
 
+1. **Ask Ethan whether the idea is final.** If they're still deciding, help them decide quickly from `Idea shortlist.md` and the research file; every hour of deciding is an hour not building, and the FabLab shuts at 5:30pm. Steps 2 onward assume Chameleon with eyes.
 1. **Ask Ethan what has arrived** (servos, glue, cardboard, Joash) and what time it is, then pick up `Build plan.md` at the matching step.
 2. **Board first.** Upload `firmware/fins_contract_check/fins_contract_check.ino` to COM4 and check it prints JSON lines. Read `firmware/CLAUDE.md` before changing board code.
 3. **Then the test bay:** one cardboard window with a light sensor behind it and, once a servo arrives, one fin holding the light steady. That one loop is the first real milestone.
