@@ -569,9 +569,10 @@ static const char *irSlotName(irremote::Slot slot) {
 }
 
 static void printIrStatus() {
-  Serial.printf("{\"ev\":\"ir\",\"what\":\"status\",\"auto\":%d,\"off\":%u,\"on\":%u,\"learning\":%d}\n",
+  Serial.printf("{\"ev\":\"ir\",\"what\":\"status\",\"auto\":%d,\"off\":%u,\"on\":%u,\"learning\":%d,"
+                "\"edges\":%lu,\"idle\":%d}\n",
                 gIrAuto, irremote::length(irremote::Slot::Off), irremote::length(irremote::Slot::On),
-                irremote::learning());
+                irremote::learning(), (unsigned long)irremote::edgeCount(), irremote::lineIdle());
 }
 
 static void irSend(irremote::Slot slot, const char *why) {

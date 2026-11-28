@@ -77,10 +77,13 @@ inline void IRAM_ATTR storeDelta(uint32_t now) {
   gCapTotalUs = gCapTotalUs + delta;
 }
 
+volatile uint32_t gEdgeCount = 0;   // every edge on the receiver pin, for wiring checks
+
 void IRAM_ATTR onRxEdge() {
   const uint32_t now = micros();
   // gpio_get_level directly: digitalRead() does a peripheral-manager lookup per call
   const bool lineLow = gpio_get_level(static_cast<gpio_num_t>(kRxPin)) == 0;
+  gEdgeCount = gEdgeCount + 1;
   portENTER_CRITICAL_ISR(&gMux);
   if (gArmed && !gCapFull) {
     if (gCapStarted) {
@@ -340,6 +343,10 @@ bool testFlash() {
   gMuteUntilMs = millis() + kRxMuteAfterSendMs;
   return ok;
 }
+
+uint32_t edgeCount() { return gEdgeCount; }
+
+bool lineIdle() { return digitalRead(kRxPin) == HIGH; }
 
 bool has(Slot slot) { return validSlot(slot) && gLens[slotIndex(slot)] > 0; }
 

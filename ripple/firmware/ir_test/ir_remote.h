@@ -50,6 +50,8 @@ bool learning();
 Event poll();          // call every loop(); returns each event once
 bool send(Slot slot);  // replays the stored code once; blocks until sent; false if nothing stored
 bool testFlash();      // ten plain 20 ms bursts for the phone-camera check (not a remote code)
+uint32_t edgeCount();   // edges seen on the receiver pin since power-on (wiring check)
+bool lineIdle();        // receiver pin HIGH = no infrared light right now
 bool has(Slot slot);
 uint16_t length(Slot slot);  // number of stored durations (0 if none)
 void clear(Slot slot);
