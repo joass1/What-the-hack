@@ -1,10 +1,12 @@
-"""An optional second serial link, write-only, to the infrared node (`--aux COM5`).
+"""An optional second serial link to the infrared node (`--aux COM5`).
 
+Commands go out; the node's infrared reports ({"ev":"ir",...}) come back.
 The port is opened the same way `sources.SerialSource` opens the board: both
 DTR and RTS held low before opening, so opening it does not restart the node.
 """
 from __future__ import annotations
 
+import json
 import logging
 import threading
 from collections.abc import Callable
@@ -19,6 +21,21 @@ IR_COMMANDS: dict[str, str] = {
     "send_off": "ir send off", "send_on": "ir send on",
     "clear_off": "ir clear off", "clear_on": "ir clear on",
 }
+
+
+MAX_PENDING_CHARS = 4096
+
+
+def _ir_event(line: str) -> dict | None:
+    """The node's infrared report on this line, if it is one."""
+    line = line.strip()
+    if not line.startswith('{"ev":"ir"'):
+        return None
+    try:
+        event = json.loads(line)
+    except json.JSONDecodeError:
+        return None
+    return event if isinstance(event, dict) else None
 
 
 def open_serial(port: str) -> Any:
@@ -40,6 +57,7 @@ class AuxPort:
         self._opener = opener
         self._serial: Any = None
         self._lock = threading.Lock()
+        self._pending = ""
 
     def open(self) -> bool:
         with self._lock:
@@ -56,6 +74,23 @@ class AuxPort:
                 log.warning("could not write %r to %s: %s", line, self.port, error)
                 self._close_locked()
                 return False
+
+    def read_events(self) -> list[dict]:
+        """Infrared events the node has printed since the last call. Never blocks."""
+        with self._lock:
+            if self._serial is None:
+                return []
+            try:
+                waiting = int(getattr(self._serial, "in_waiting", 0) or 0)
+                data = self._serial.read(waiting) if waiting else b""
+            except (OSError, ValueError, AttributeError) as error:
+                log.warning("could not read %s: %s", self.port, error)
+                self._close_locked()
+                return []
+        text = self._pending + data.decode("ascii", "replace")
+        lines = text.split("\n")
+        self._pending = lines[-1] if len(lines[-1]) <= MAX_PENDING_CHARS else ""
+        return [event for event in (_ir_event(line) for line in lines[:-1]) if event is not None]
 
     def close(self) -> None:
         with self._lock:

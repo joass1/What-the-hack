@@ -570,3 +570,47 @@ def test_aux_port_reports_failure_when_the_port_cannot_open() -> None:
         raise OSError("could not open port")
 
     assert AuxPort("COM99", opener=refuse).send("ir learn on") is False
+
+
+# ---------- infrared node replies ----------
+
+class _FakeNodePort:
+    """Stands in for the infrared node's serial port: returns queued bytes."""
+
+    def __init__(self, chunks: list[bytes]) -> None:
+        self._chunks = list(chunks)
+
+    @property
+    def in_waiting(self) -> int:
+        return len(self._chunks[0]) if self._chunks else 0
+
+    def read(self, size: int) -> bytes:
+        return self._chunks.pop(0) if self._chunks else b""
+
+    def write(self, data: bytes) -> int:
+        return len(data)
+
+    def close(self) -> None:
+        pass
+
+
+def test_aux_port_returns_infrared_reports_and_ignores_other_lines():
+    # Arrange: a stats line, a report split across two reads, and junk
+    from ripple.aux_port import AuxPort
+    chunks = [b'{"ev":"stat","ms":1}\n{"ev":"ir","what":"lea', b'rned","slot":"off","len":292}\nnoise\n']
+    port = AuxPort("FAKE", opener=lambda _name: _FakeNodePort(chunks))
+    assert port.open()
+
+    # Act
+    first = port.read_events()
+    second = port.read_events()
+
+    # Assert
+    assert first == []
+    assert second == [{"ev": "ir", "what": "learned", "slot": "off", "len": 292}]
+
+
+def test_aux_port_read_is_empty_when_the_port_is_closed():
+    from ripple.aux_port import AuxPort
+    port = AuxPort("FAKE", opener=lambda _name: (_ for _ in ()).throw(OSError("gone")))
+    assert port.read_events() == []

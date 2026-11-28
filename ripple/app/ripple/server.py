@@ -165,8 +165,17 @@ def create_app(engine: Engine, source: Source, recorder: Recorder,
             except Exception:           # a dead or stuck browser tab must not stop the others
                 clients.discard(client)
 
+    def infrared_news(ir_state: dict) -> dict:
+        """Fold the infrared node's latest reports into what the screen is told."""
+        for event in aux.read_events() if aux is not None else []:
+            log.info("infrared node: %s", json.dumps(event))
+            key = "status" if event.get("what") == "status" else "last"
+            ir_state = {**ir_state, key: {**event, "at": time.time()}}
+        return ir_state
+
     async def pump() -> None:
         last_bpm_at = 0.0
+        ir_state: dict = {}
         while True:
             await asyncio.sleep(TICK_S)
             try:
@@ -176,6 +185,8 @@ def create_app(engine: Engine, source: Source, recorder: Recorder,
                     last_bpm_at = time.monotonic()
                     source.send(f"bpm {breath_to_relay(snapshot)}")
                 snapshot = with_devices(snapshot, registry)
+                ir_state = infrared_news(ir_state)
+                snapshot = {**snapshot, "ir": ir_state}
                 await broadcast(json.dumps(snapshot))
             except Exception:           # one bad line must never freeze the screen
                 log.exception("pump step failed")
