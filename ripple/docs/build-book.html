@@ -1,0 +1,648 @@
+<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><title>Ripple Build Book</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>/* Layout: one reading column; each step = instructions beside its drawings, stacking on narrow screens. */
+:root {
+  --paper: #eef2f1;
+  --sheet: #f9fbfa;
+  --ink: #17222a;
+  --muted: #56656d;
+  --rule: #cad4d5;
+  --cut: #cf3f2a;
+  --eng: #2a63c4;
+  --wood: #e6c894;
+  --wood-edge: #a5804c;
+  --wood-dark: #cfab70;
+  --wood-light: #f2e2bf;
+  --acr: rgba(80, 165, 205, 0.22);
+  --acr-edge: #3a88ad;
+  --pcb: #21403a;
+  --pcb-ink: #d5e5df;
+  --can: #b9c3c5;
+  --breadboard: #f3f2ec;
+  --glow: #f0a032;
+  --shade: rgba(23, 34, 42, 0.08);
+  --power: #a76a00;
+  --out: #7340c9;
+  --in: #0d7768;
+  --ir: #8a9196;
+  --font-display: "Barlow Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --font-body: "Inter", "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", Consolas, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #0f1518; --sheet: #151d21; --ink: #e2e9ec; --muted: #93a4ab; --rule: #2b373d;
+    --cut: #ff6b53; --eng: #6ea3ff; --wood: #8a6a3e; --wood-edge: #caa36a; --wood-dark: #6d532f;
+    --wood-light: #a5855a; --acr: rgba(110, 190, 230, 0.2); --acr-edge: #7cc4e6; --pcb: #183129;
+    --pcb-ink: #cfe1da; --can: #6b777b; --breadboard: #2a3236; --glow: #ffb24d;
+    --shade: rgba(226, 233, 236, 0.08); --power: #e3a63f; --out: #b48dff; --in: #3fc8b2; --ir: #7e888d;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #0f1518; --sheet: #151d21; --ink: #e2e9ec; --muted: #93a4ab; --rule: #2b373d;
+  --cut: #ff6b53; --eng: #6ea3ff; --wood: #8a6a3e; --wood-edge: #caa36a; --wood-dark: #6d532f;
+  --wood-light: #a5855a; --acr: rgba(110, 190, 230, 0.2); --acr-edge: #7cc4e6; --pcb: #183129;
+  --pcb-ink: #cfe1da; --can: #6b777b; --breadboard: #2a3236; --glow: #ffb24d;
+  --shade: rgba(226, 233, 236, 0.08); --power: #e3a63f; --out: #b48dff; --in: #3fc8b2; --ir: #7e888d;
+  color-scheme: dark;
+}
+
+body { background: var(--paper); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.55; }
+.wrap {
+  max-width: 1120px; margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 28px 64px;
+  display: grid; gap: 44px;
+}
+h1, h2 { font-family: var(--font-display); font-weight: 600; letter-spacing: 0.01em; text-wrap: balance; margin: 0; }
+h1 { font-size: clamp(2.4rem, 6vw, 3.6rem); line-height: 1; text-transform: uppercase; }
+h2 { font-size: 1.65rem; line-height: 1.1; }
+p { margin: 0; max-width: 68ch; }
+code, kbd { font-family: var(--font-mono); font-size: 0.86em; background: var(--shade); padding: 0.05em 0.35em; border-radius: 3px; }
+strong { font-weight: 600; }
+
+.masthead { display: grid; gap: 12px; border-bottom: 2px solid var(--ink); padding-bottom: 20px; }
+.eyebrow { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.12em; color: var(--muted); font-size: 0.95rem; }
+.lede { color: var(--muted); font-size: 1.05rem; }
+.key, .legend { display: flex; flex-wrap: wrap; gap: 8px 18px; font-size: 0.85rem; color: var(--muted); }
+.key span, .legend span { display: inline-flex; align-items: center; gap: 7px; }
+.k { display: inline-block; width: 22px; height: 0; border-top: 2px solid; }
+.k.cut { border-color: var(--cut); }
+.k.eng { border-color: var(--eng); }
+.k.plyk { height: 10px; border: 1px solid var(--wood-edge); background: var(--wood); }
+.k.acr { height: 10px; border: 1px solid var(--acr-edge); background: var(--acr); }
+.sw { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.sw.power { background: var(--power); } .sw.out { background: var(--out); }
+.sw.in { background: var(--in); } .sw.ir { background: var(--ir); }
+
+section { display: grid; gap: 16px; min-width: 0; }
+.overview p, .parts .note { color: var(--muted); }
+
+.fig { margin: 0; background: var(--sheet); border: 1px solid var(--rule); border-radius: 6px; padding: 12px; display: grid; gap: 8px; min-width: 0; }
+.fig figcaption { font-size: 0.82rem; color: var(--muted); }
+.scroll { overflow-x: auto; min-width: 0; }
+.dwg { display: block; width: 100%; height: auto; max-height: 460px; }
+.fig.wide .dwg { max-height: 520px; min-width: 560px; }
+.pinmap { max-height: 640px; min-width: 520px; }
+
+table { border-collapse: collapse; width: 100%; min-width: 640px; font-size: 0.9rem; }
+th { font-family: var(--font-display); text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; color: var(--muted); text-align: left; padding: 6px 10px; border-bottom: 2px solid var(--ink); }
+td { padding: 8px 10px; border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.num { text-align: right; font-variant-numeric: tabular-nums; }
+.mono { font-family: var(--font-mono); font-size: 0.85rem; }
+.tcell { width: 84px; }
+.thumb { width: 76px; height: 48px; display: block; }
+.mat { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 8px; border-radius: 999px; border: 1px solid; }
+.mat.plywood { color: var(--wood-edge); border-color: var(--wood-edge); }
+.mat.acrylic { color: var(--acr-edge); border-color: var(--acr-edge); }
+
+.step { border-top: 1px solid var(--rule); padding-top: 22px; }
+.step-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.step-no {
+  font-family: var(--font-display); font-weight: 700; font-size: 1.4rem; width: 2.1rem; height: 2.1rem;
+  display: inline-grid; place-items: center; border: 2px solid var(--cut); color: var(--cut); border-radius: 4px;
+}
+.step-head h2 { flex: 1 1 auto; }
+.done { display: inline-flex; align-items: center; gap: 6px; font-size: 0.85rem; color: var(--muted); cursor: pointer; }
+.done input { width: 18px; height: 18px; accent-color: var(--in); }
+.done input:focus-visible { outline: 2px solid var(--eng); outline-offset: 2px; }
+.step.is-done .step-no { background: var(--in); border-color: var(--in); color: var(--sheet); }
+.step-body { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.instr { display: grid; gap: 12px; min-width: 0; }
+.instr ol, .final ol { margin: 0; padding-left: 1.3em; display: grid; gap: 8px; }
+.figs { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; min-width: 0; }
+.final ol { max-width: 72ch; }
+.foot { color: var(--muted); font-size: 0.82rem; border-top: 1px solid var(--rule); padding-top: 16px; }
+
+@media (max-width: 820px) {
+  .step-body { grid-template-columns: 1fr; }
+}
+
+/* ---- drawing styles ---- */
+.cut { fill: none; stroke: var(--cut); stroke-width: 1.3; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.eng { fill: none; stroke: var(--eng); stroke-width: 1; vector-effect: non-scaling-stroke; stroke-linecap: round; }
+.ply { fill: var(--wood); stroke: var(--wood-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ply-dark { fill: var(--wood-dark); stroke: var(--wood-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.ply-light { fill: var(--wood-light); stroke: var(--wood-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.acrylic { fill: var(--acr); stroke: var(--acr-edge); stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+.channel { fill: var(--sheet); stroke: var(--wood-edge); stroke-width: 1; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.slot { fill: var(--sheet); stroke: var(--wood-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.table { fill: var(--sheet); stroke: var(--rule); stroke-width: 2; vector-effect: non-scaling-stroke; }
+.stand-top { fill: var(--wood-light); stroke: var(--wood-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.bboard { fill: var(--breadboard); stroke: var(--muted); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.bboard-edge { fill: var(--breadboard); stroke: var(--muted); stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.board { fill: var(--pcb); stroke: var(--pcb); }
+.led { fill: var(--glow); stroke: var(--wood-edge); stroke-width: 0.8; vector-effect: non-scaling-stroke; }
+.glow { stroke: var(--glow); stroke-width: 4; vector-effect: non-scaling-stroke; fill: none; }
+.wire { fill: none; stroke: var(--out); stroke-width: 1.4; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
+.radio { fill: none; stroke: var(--eng); stroke-width: 3; stroke-dasharray: 18 12; vector-effect: non-scaling-stroke; }
+.visitor { fill: var(--shade); stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 6 4; vector-effect: non-scaling-stroke; }
+.laptop, .appliance { fill: var(--sheet); stroke: var(--muted); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.appliance { stroke-dasharray: 8 5; }
+.arrow, .ir { fill: none; stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.arrow { stroke: var(--ink); }
+.ir { stroke: var(--cut); stroke-dasharray: 8 6; }
+.arrow-head { fill: var(--ink); }
+.ir-head { fill: var(--cut); }
+.lead { fill: none; stroke: var(--muted); stroke-width: 0.9; vector-effect: non-scaling-stroke; }
+.pin-dot { fill: var(--ink); }
+.dim { fill: none; stroke: var(--muted); stroke-width: 0.9; vector-effect: non-scaling-stroke; }
+.hole { fill: var(--paper); stroke: var(--wood-edge); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.opening { fill: var(--shade); stroke: var(--wood-edge); stroke-width: 1; stroke-dasharray: 3 2; vector-effect: non-scaling-stroke; }
+.cable { fill: none; stroke: var(--ink); stroke-width: 2.4; vector-effect: non-scaling-stroke; }
+.pcb { fill: var(--pcb); }
+.can { fill: var(--can); }
+.usb { fill: var(--can); }
+.pin { stroke-width: 1; vector-effect: non-scaling-stroke; }
+.pin.free { fill: none; stroke: var(--pcb-ink); }
+.pin.power { fill: var(--power); stroke: var(--power); }
+.pin.out { fill: var(--out); stroke: var(--out); }
+.pin.in { fill: var(--in); stroke: var(--in); }
+.pin.ir { fill: var(--ir); stroke: var(--ir); }
+.lead-power, .lead-out, .lead-in, .lead-ir { fill: none; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.lead-power { stroke: var(--power); } .lead-out { stroke: var(--out); } .lead-in { stroke: var(--in); }
+.lead-ir { stroke: var(--ir); stroke-dasharray: 3 2; }
+
+text { font-family: var(--font-body); }
+.lbl { fill: var(--ink); }
+.lbl-strong { fill: var(--ink); font-weight: 600; }
+.cap { fill: var(--muted); font-family: var(--font-display); letter-spacing: 0.1em; font-weight: 600; }
+.dimt { fill: var(--muted); font-family: var(--font-mono); }
+.pinno { fill: var(--pcb-ink); font-family: var(--font-mono); }
+.lbl-onpcb { fill: var(--pcb-ink); font-family: var(--font-display); letter-spacing: 0.06em; }
+.lbl-onply { fill: var(--ink); font-weight: 600; }
+.radio-t { fill: var(--eng); font-weight: 600; }
+.ir-t { fill: var(--cut); font-weight: 600; }
+.visitor-t { fill: var(--ink); font-family: var(--font-display); font-weight: 700; letter-spacing: 0.08em; }
+.use-power { fill: var(--power); font-weight: 600; } .use-out { fill: var(--out); font-weight: 600; }
+.use-in { fill: var(--in); font-weight: 600; } .use-ir { fill: var(--ir); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .step-no { transition: background-color 0.2s, color 0.2s; }
+}
+</style>
+<div class="wrap">
+  <header class="masthead">
+    <p class="eyebrow">CTFudders · What The Hack 2026 · Green Intelligence</p>
+    <h1>Ripple Build Book</h1>
+    <p class="lede">How to put together every laser-cut part, drawn from the actual cut files for 5 mm plywood and 3 mm acrylic. Measurements are in millimetres.</p>
+    <div class="key">
+      <span><i class="k cut"></i>laser cut</span><span><i class="k eng"></i>engraved</span>
+      <span><i class="k plyk"></i>plywood</span><span><i class="k acr"></i>acrylic</span>
+    </div>
+  </header>
+
+  <section class="overview" aria-labelledby="ov-h">
+    <h2 id="ov-h">The booth, seen from above</h2>
+    <p>The beacon and the sensor stand at the two front corners of the table, 1.2 to 1.5 m apart. The judge stands between them. The model room sits in the middle, the laptop to one side.</p>
+    <figure class="fig wide"><div class="scroll"><svg class="dwg" viewBox="-60.0 -60.0 1920.0 1120.0" role="img" aria-label="Booth layout seen from above" preserveAspectRatio="xMidYMid meet"><rect class="table" x="0.00" y="0.00" width="1800.00" height="750.00" rx="14"/><text class="cap" x="900.0" y="-40.0" font-size="27.200000000000003" text-anchor="middle">PRESENTERS STAND THIS SIDE</text><text class="cap" x="900.0" y="1010.0" font-size="27.200000000000003" text-anchor="middle">JUDGES STAND THIS SIDE</text><rect class="ply" x="115.00" y="610.00" width="170.00" height="5.00" rx="0"/><rect class="ply" x="197.50" y="540.00" width="5.00" height="150.00" rx="0"/><rect class="stand-top" x="130.00" y="575.00" width="140.00" height="75.00" rx="6"/><text class="lbl-strong" x="200.0" y="470.0" font-size="34" text-anchor="middle">BEACON</text><text class="lbl" x="200.0" y="508.0" font-size="24.48" text-anchor="middle">board + IR, on a stand</text><rect class="ply" x="1515.00" y="610.00" width="170.00" height="5.00" rx="0"/><rect class="ply" x="1597.50" y="540.00" width="5.00" height="150.00" rx="0"/><rect class="stand-top" x="1530.00" y="575.00" width="140.00" height="75.00" rx="6"/><text class="lbl-strong" x="1600.0" y="470.0" font-size="34" text-anchor="middle">SENSOR</text><text class="lbl" x="1600.0" y="508.0" font-size="24.48" text-anchor="middle">sealed box, on a stand</text><path class="radio" d="M280 612 L1520 612"/><text class="radio-t" x="900.0" y="590.0" font-size="27.200000000000003" text-anchor="middle">radio path, 1.2 to 1.5 m</text><path class="dim" d="M200 715 L1600 715 M200 703.1 L200 726.9 M1600 703.1 L1600 726.9"/><text class="dimt" x="900.0" y="704.3" font-size="23.799999999999997" text-anchor="middle">1.4 m (tape both feet to the table)</text><circle class="visitor" cx="900" cy="860" r="70"/><text class="visitor-t" x="900.0" y="872.0" font-size="21.08" text-anchor="middle">STAND HERE</text><text class="lbl" x="900.0" y="965.0" font-size="21.08" text-anchor="middle">tape mark, as close to the radio path as the table allows</text><rect class="ply" x="795.00" y="160.00" width="210.00" height="100.00" rx="0"/><rect class="acrylic" x="810.00" y="190.00" width="180.00" height="5.00" rx="0"/><rect class="ply-dark" x="810.00" y="235.00" width="180.00" height="6.00" rx="0"/><text class="lbl-strong" x="900.0" y="140.0" font-size="24.48" text-anchor="middle">MODEL ROOM (base, sign, panel)</text><rect class="bboard" x="820.00" y="40.00" width="160.00" height="70.00" rx="6"/><text class="lbl" x="900.0" y="82.0" font-size="20.4" text-anchor="middle">room board + breadboards</text><rect class="laptop" x="1250.00" y="60.00" width="330.00" height="230.00" rx="10"/><text class="lbl" x="1415.0" y="185.0" font-size="23.799999999999997" text-anchor="middle">LAPTOP (dashboard)</text><rect class="appliance" x="130.00" y="80.00" width="260.00" height="170.00" rx="10"/><text class="lbl-strong" x="260.0" y="160.0" font-size="23.799999999999997" text-anchor="middle">FAN or TV</text><text class="lbl" x="260.0" y="198.0" font-size="20.4" text-anchor="middle">with an IR remote</text><path class="ir" d="M200.0 540.0 L230.0 268.0"/><path class="ir-head" d="M230.0 268.0 L232.3 274.6 L226.3 273.9 Z"/><text class="ir-t" x="255.0" y="400.0" font-size="20.4" text-anchor="start">infrared, under 1 m</text></svg></div></figure>
+  </section>
+
+  <section class="parts" aria-labelledby="parts-h">
+    <h2 id="parts-h">Check your parts</h2>
+    <div class="scroll"><table>
+      <thead><tr><th></th><th>Part</th><th class="num">Cut</th><th class="num">Use</th><th>Material</th><th class="num">Size (mm)</th><th>Where</th></tr></thead>
+      <tbody><tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 146.0 406.0" role="img" aria-label="mast" preserveAspectRatio="xMidYMid meet"><circle class="cut" cx="70.00" cy="115.00" r="3.00"/>
+<path class="cut" d="M0.00 400.00 L9.57 400.00 L9.57 377.50 L14.43 377.50 L14.43 400.00 L125.58 400.00 L125.58 377.50 L130.43 377.50 L130.43 400.00 L140.00 400.00 L140.00 348.00 L139.39 344.94 L137.66 342.34 L135.06 340.61 L132.00 340.00 L111.00 340.00 L108.70 339.54 L106.76 338.24 L105.46 336.30 L105.00 334.00 L105.00 8.00 L104.85 6.44 L104.39 4.94 L103.65 3.56 L102.66 2.34 L101.44 1.35 L100.06 0.61 L98.56 0.15 L97.00 0.00 L43.00 0.00 L41.44 0.15 L39.94 0.61 L38.56 1.35 L37.34 2.34 L36.35 3.56 L35.61 4.94 L35.15 6.44 L35.00 8.00 L35.00 334.00 L34.54 336.30 L33.24 338.24 L31.30 339.54 L29.00 340.00 L8.00 340.00 L4.94 340.61 L2.34 342.34 L0.61 344.94 L0.00 348.00 L0.00 400.00 Z"/></svg></td><td><strong>Stand mast</strong></td><td class="num">2</td><td class="num">2</td><td><span class="mat plywood">plywood</span></td><td class="num mono">140 x 400</td><td>Step 1</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 176.0 51.0" role="img" aria-label="foot" preserveAspectRatio="xMidYMid meet"><path class="cut" d="M0.00 45.00 L170.00 45.00 L170.00 0.00 L87.42 0.00 L87.42 22.50 L82.58 22.50 L82.58 0.00 L0.00 0.00 L0.00 45.00 Z"/></svg></td><td><strong>Stand foot</strong></td><td class="num">4</td><td class="num">4</td><td><span class="mat plywood">plywood</span></td><td class="num mono">170 x 45</td><td>Step 1</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 216.0 106.0" role="img" aria-label="bottom_plate" preserveAspectRatio="xMidYMid meet"><circle class="cut" cx="8.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="8.00" cy="8.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="8.00" r="1.50"/>
+<path class="cut" d="M0.00 100.00 L210.00 100.00 L210.00 0.00 L0.00 0.00 L0.00 100.00 Z"/></svg></td><td><strong>Base bottom plate</strong></td><td class="num">1</td><td class="num">1</td><td><span class="mat plywood">plywood</span></td><td class="num mono">210 x 100</td><td>Step 2</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 216.0 106.0" role="img" aria-label="frame" preserveAspectRatio="xMidYMid meet"><circle class="cut" cx="8.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="8.00" cy="8.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="8.00" r="1.50"/>
+<path class="cut" d="M0.00 100.00 L210.00 100.00 L210.00 0.00 L110.00 0.00 L110.00 17.00 L197.00 17.00 L197.00 39.00 L13.00 39.00 L13.00 17.00 L100.00 17.00 L100.00 0.00 L0.00 0.00 L0.00 100.00 Z"/></svg></td><td><strong>Base frame</strong></td><td class="num">5</td><td class="num">3</td><td><span class="mat plywood">plywood</span></td><td class="num mono">210 x 100</td><td>Step 2</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 216.0 106.0" role="img" aria-label="top_plate" preserveAspectRatio="xMidYMid meet"><circle class="cut" cx="8.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="8.00" cy="8.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="8.00" r="1.50"/>
+<path class="cut" d="M14.80 29.60 L195.20 29.60 L195.20 26.40 L14.80 26.40 L14.80 29.60 Z"/>
+<path class="cut" d="M14.80 82.43 L195.20 82.43 L195.20 77.57 L14.80 77.57 L14.80 82.43 Z"/>
+<path class="cut" d="M0.00 100.00 L210.00 100.00 L210.00 0.00 L0.00 0.00 L0.00 100.00 Z"/></svg></td><td><strong>Base top plate</strong></td><td class="num">1</td><td class="num">1</td><td><span class="mat plywood">plywood</span></td><td class="num mono">210 x 100</td><td>Step 2</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 186.0 96.0" role="img" aria-label="panel" preserveAspectRatio="xMidYMid meet"><path class="eng" d="M92.35 35.37 A34.00 34.00 0 0 0 28.45 35.37"/>
+<path class="eng" d="M28.45 35.37 L35.97 38.11"/>
+<path class="eng" d="M33.43 26.30 L37.39 29.35"/>
+<path class="eng" d="M40.90 19.15 L43.77 23.24"/>
+<path class="eng" d="M50.18 14.57 L51.68 19.34"/>
+<path class="eng" d="M60.40 13.00 L60.40 21.00"/>
+<path class="eng" d="M70.62 14.57 L69.12 19.34"/>
+<path class="eng" d="M79.90 19.15 L77.03 23.24"/>
+<path class="eng" d="M87.37 26.30 L83.41 29.35"/>
+<path class="eng" d="M92.35 35.37 L84.83 38.11"/>
+<path class="eng" d="M16.73 41.67 L16.07 41.00 L14.73 41.00 L14.07 41.67 L14.07 44.33 L14.73 45.00 L16.07 45.00 L16.73 44.33"/>
+<path class="eng" d="M18.07 45.00 L18.07 42.33 L19.40 41.00 L20.73 42.33 L20.73 45.00"/>
+<path class="eng" d="M18.07 43.00 L20.73 43.00"/>
+<path class="eng" d="M22.07 41.00 L22.07 45.00 L24.73 45.00"/>
+<path class="eng" d="M26.07 45.00 L26.07 41.00 L27.40 43.00 L28.73 41.00 L28.73 45.00"/>
+<path class="eng" d="M93.97 45.00 L93.97 41.00 L95.30 43.00 L96.63 41.00 L96.63 45.00"/>
+<path class="eng" d="M100.63 41.67 L99.97 41.00 L98.63 41.00 L97.97 41.67 L97.97 44.33 L98.63 45.00 L99.97 45.00 L100.63 44.33 L100.63 41.67 Z"/>
+<path class="eng" d="M101.97 41.00 L103.30 45.00 L104.63 41.00"/>
+<path class="eng" d="M107.30 45.00 L107.30 41.00"/>
+<path class="eng" d="M106.30 45.00 L108.30 45.00"/>
+<path class="eng" d="M106.30 41.00 L108.30 41.00"/>
+<path class="eng" d="M109.97 45.00 L109.97 41.00 L112.63 45.00 L112.63 41.00"/>
+<path class="eng" d="M116.63 41.67 L115.97 41.00 L114.63 41.00 L113.97 41.67 L113.97 44.33 L114.63 45.00 L115.97 45.00 L116.63 44.33 L116.63 43.00 L115.30 43.00"/>
+<path class="eng" d="M90.08 26.50 L90.08 23.00 L91.25 24.75 L92.42 23.00 L92.42 26.50"/>
+<path class="eng" d="M95.92 23.58 L95.33 23.00 L94.17 23.00 L93.58 23.58 L93.58 25.92 L94.17 26.50 L95.33 26.50 L95.92 25.92 L95.92 23.58 Z"/>
+<path class="eng" d="M97.08 23.00 L99.42 23.00"/>
+<path class="eng" d="M98.25 23.00 L98.25 26.50"/>
+<path class="eng" d="M101.75 26.50 L101.75 23.00"/>
+<path class="eng" d="M100.88 26.50 L102.62 26.50"/>
+<path class="eng" d="M100.88 23.00 L102.62 23.00"/>
+<path class="eng" d="M106.42 23.58 L105.83 23.00 L104.67 23.00 L104.08 23.58 L104.08 25.92 L104.67 26.50 L105.83 26.50 L106.42 25.92 L106.42 23.58 Z"/>
+<path class="eng" d="M107.58 26.50 L107.58 23.00 L109.92 26.50 L109.92 23.00"/>
+<path class="eng" d="M111.17 29.08 L110.58 28.50 L109.42 28.50 L108.83 29.08 L108.83 29.67 L109.42 30.25 L110.58 30.25 L111.17 30.83 L111.17 31.42 L110.58 32.00 L109.42 32.00 L108.83 31.42"/>
+<path class="eng" d="M114.67 29.08 L114.08 28.50 L112.92 28.50 L112.33 29.08 L112.33 31.42 L112.92 32.00 L114.08 32.00 L114.67 31.42 L114.67 29.08 Z"/>
+<path class="eng" d="M115.83 28.50 L115.83 31.42 L116.42 32.00 L117.58 32.00 L118.17 31.42 L118.17 28.50"/>
+<path class="eng" d="M119.33 32.00 L119.33 28.50 L121.67 32.00 L121.67 28.50"/>
+<path class="eng" d="M122.83 32.00 L122.83 28.50 L124.29 28.50 L125.17 29.38 L125.17 31.12 L124.29 32.00 L122.83 32.00 Z"/>
+<path class="eng" d="M128.17 23.58 L127.58 23.00 L126.42 23.00 L125.83 23.58 L125.83 24.17 L126.42 24.75 L127.58 24.75 L128.17 25.33 L128.17 25.92 L127.58 26.50 L126.42 26.50 L125.83 25.92"/>
+<path class="eng" d="M129.33 26.50 L129.33 23.00"/>
+<path class="eng" d="M131.67 26.50 L131.67 23.00"/>
+<path class="eng" d="M129.33 24.75 L131.67 24.75"/>
+<path class="eng" d="M132.83 26.50 L132.83 24.17 L134.00 23.00 L135.17 24.17 L135.17 26.50"/>
+<path class="eng" d="M132.83 24.75 L135.17 24.75"/>
+<path class="eng" d="M136.33 26.50 L136.33 23.00"/>
+<path class="eng" d="M138.67 23.00 L136.33 25.04"/>
+<path class="eng" d="M137.27 24.22 L138.67 26.50"/>
+<path class="eng" d="M142.17 23.00 L139.83 23.00 L139.83 26.50 L142.17 26.50"/>
+<path class="eng" d="M139.83 24.75 L141.58 24.75"/>
+<path class="eng" d="M144.58 32.00 L144.58 28.50 L146.92 32.00 L146.92 28.50"/>
+<path class="eng" d="M150.42 28.50 L148.08 28.50 L148.08 32.00 L150.42 32.00"/>
+<path class="eng" d="M148.08 30.25 L149.83 30.25"/>
+<path class="eng" d="M151.58 32.00 L151.58 29.67 L152.75 28.50 L153.92 29.67 L153.92 32.00"/>
+<path class="eng" d="M151.58 30.25 L153.92 30.25"/>
+<path class="eng" d="M155.08 32.00 L155.08 28.50 L156.83 28.50 L157.42 29.08 L157.42 29.67 L156.83 30.25 L155.08 30.25"/>
+<path class="eng" d="M156.25 30.25 L157.42 32.00"/>
+<path class="eng" d="M158.08 26.50 L158.08 23.00 L159.83 23.00 L160.42 23.58 L160.42 24.17 L159.83 24.75 L158.08 24.75"/>
+<path class="eng" d="M159.25 24.75 L160.42 26.50"/>
+<path class="eng" d="M162.75 26.50 L162.75 23.00"/>
+<path class="eng" d="M161.88 26.50 L163.62 26.50"/>
+<path class="eng" d="M161.88 23.00 L163.62 23.00"/>
+<path class="eng" d="M165.08 26.50 L165.08 23.00 L166.83 23.00 L167.42 23.58 L167.42 24.17 L166.83 24.75 L165.08 24.75"/>
+<path class="eng" d="M168.58 26.50 L168.58 23.00 L170.33 23.00 L170.92 23.58 L170.92 24.17 L170.33 24.75 L168.58 24.75"/>
+<path class="eng" d="M172.08 23.00 L172.08 26.50 L174.42 26.50"/>
+<path class="eng" d="M177.92 23.00 L175.58 23.00 L175.58 26.50 L177.92 26.50"/>
+<path class="eng" d="M175.58 24.75 L177.33 24.75"/>
+<path class="eng" d="M159.50 22.00 L159.50 12.00"/>
+<path class="cut" d="M43.50 53.25 L66.50 53.25 L66.50 40.75 L43.50 40.75 L43.50 53.25 Z"/>
+<circle class="cut" cx="41.00" cy="47.00" r="1.00"/>
+<circle class="cut" cx="69.00" cy="47.00" r="1.00"/>
+<circle class="cut" cx="135.00" cy="51.00" r="3.60"/>
+<circle class="cut" cx="100.00" cy="17.00" r="2.55"/>
+<circle class="cut" cx="117.00" cy="17.00" r="2.55"/>
+<circle class="cut" cx="134.00" cy="17.00" r="2.55"/>
+<circle class="cut" cx="151.00" cy="17.00" r="2.55"/>
+<circle class="cut" cx="168.00" cy="17.00" r="2.55"/>
+<path class="cut" d="M0.00 90.00 L180.00 90.00 L180.00 0.00 L0.00 0.00 L0.00 90.00 Z"/></svg></td><td><strong>Instrument panel (re-cut, 5 lamps)</strong></td><td class="num">1</td><td class="num">1</td><td><span class="mat plywood">plywood</span></td><td class="num mono">180 x 90</td><td>Step 4</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 186.0 141.0" role="img" aria-label="sign" preserveAspectRatio="xMidYMid meet"><path class="eng" d="M10.00 108.00 L170.00 108.00 L170.00 12.00 L10.00 12.00 L10.00 108.00 Z"/>
+<path class="eng" d="M10.00 90.00 L22.00 90.00 L22.00 54.00 L10.00 54.00"/>
+<path class="eng" d="M10.00 72.00 L22.00 72.00"/>
+<path class="eng" d="M90.00 12.00 L90.00 22.00"/>
+<path class="eng" d="M82.00 32.00 L98.00 32.00 L94.00 22.00 L86.00 22.00 L82.00 32.00 Z"/>
+<circle class="eng" cx="90.00" cy="36.00" r="3.00"/>
+<path class="eng" d="M160.00 40.25 L161.91 39.87 L163.54 38.79 L164.62 37.16 L165.00 35.25 L165.00 24.75 L164.62 22.84 L163.54 21.21 L161.91 20.13 L160.00 19.75 L132.00 19.75 L130.09 20.13 L128.46 21.21 L127.38 22.84 L127.00 24.75 L127.00 35.25 L127.38 37.16 L128.46 38.79 L130.09 39.87 L132.00 40.25 L160.00 40.25 Z"/>
+<path class="eng" d="M134.00 45.25 L137.00 55.25"/>
+<path class="eng" d="M146.00 45.25 L149.00 55.25"/>
+<path class="eng" d="M158.00 45.25 L161.00 55.25"/>
+<path class="eng" d="M118.00 108.00 L118.00 80.00 L166.00 80.00 L166.00 108.00"/>
+<path class="eng" d="M90.00 76.00 L90.00 96.00 L106.00 96.00"/>
+<path class="eng" d="M92.00 96.00 L92.00 108.00"/>
+<path class="eng" d="M104.00 96.00 L104.00 108.00"/>
+<circle class="eng" cx="97.00" cy="64.00" r="5.00"/>
+<path class="eng" d="M97.00 69.00 L97.00 94.00 L111.00 94.00 L111.00 108.00"/>
+<path class="eng" d="M97.00 74.00 L108.00 78.00 L116.00 78.00"/>
+<path class="eng" d="M25.39 27.88 A8.00 8.00 0 0 0 31.88 21.39"/>
+<path class="eng" d="M26.43 33.79 A14.00 14.00 0 0 0 37.79 22.43"/>
+<path class="eng" d="M27.47 39.70 A20.00 20.00 0 0 0 43.70 23.47"/>
+<path class="eng" d="M28.51 45.61 A26.00 26.00 0 0 0 49.61 24.51"/>
+<circle class="eng" cx="24.00" cy="20.00" r="2.00"/>
+<path class="eng" d="M56.00 126.00 L56.00 114.00 L62.00 114.00 L64.00 116.00 L64.00 118.00 L62.00 120.00 L56.00 120.00"/>
+<path class="eng" d="M60.00 120.00 L64.00 126.00"/>
+<path class="eng" d="M72.00 126.00 L72.00 114.00"/>
+<path class="eng" d="M69.00 126.00 L75.00 126.00"/>
+<path class="eng" d="M69.00 114.00 L75.00 114.00"/>
+<path class="eng" d="M80.00 126.00 L80.00 114.00 L86.00 114.00 L88.00 116.00 L88.00 118.00 L86.00 120.00 L80.00 120.00"/>
+<path class="eng" d="M92.00 126.00 L92.00 114.00 L98.00 114.00 L100.00 116.00 L100.00 118.00 L98.00 120.00 L92.00 120.00"/>
+<path class="eng" d="M104.00 114.00 L104.00 126.00 L112.00 126.00"/>
+<path class="eng" d="M124.00 114.00 L116.00 114.00 L116.00 126.00 L124.00 126.00"/>
+<path class="eng" d="M116.00 120.00 L122.00 120.00"/>
+<path class="cut" d="M134.50 36.25 L157.50 36.25 L157.50 23.75 L134.50 23.75 L134.50 36.25 Z"/>
+<circle class="cut" cx="132.00" cy="30.00" r="1.00"/>
+<circle class="cut" cx="160.00" cy="30.00" r="1.00"/>
+<path class="cut" d="M0.00 135.00 L180.00 135.00 L180.00 0.00 L0.00 0.00 L0.00 135.00 Z"/></svg></td><td><strong>Room sign</strong></td><td class="num">1</td><td class="num">1</td><td><span class="mat acrylic">acrylic</span></td><td class="num mono">180 x 135</td><td>Step 3</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 52.0 15.0" role="img" aria-label="needle" preserveAspectRatio="xMidYMid meet"><circle class="cut" cx="4.50" cy="4.49" r="1.00"/>
+<path class="cut" d="M46.00 3.49 L46.00 5.49 L4.88 8.97 L4.14 8.97 L3.40 8.85 L2.70 8.61 L2.04 8.26 L1.46 7.80 L0.95 7.25 L0.54 6.63 L0.24 5.95 L0.06 5.23 L0.00 4.49 L0.06 3.74 L0.24 3.02 L0.54 2.34 L0.95 1.72 L1.46 1.17 L2.04 0.72 L2.70 0.36 L3.40 0.12 L4.14 0.00 L4.88 0.00 L46.00 3.49 Z"/></svg></td><td><strong>Needle</strong></td><td class="num">3</td><td class="num">1</td><td><span class="mat acrylic">acrylic</span></td><td class="num mono">46 long</td><td>Step 4</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 46.0 16.0" role="img" aria-label="flap" preserveAspectRatio="xMidYMid meet"><circle class="cut" cx="5.00" cy="5.00" r="1.00"/>
+<path class="cut" d="M38.00 10.00 L38.77 9.85 L39.41 9.41 L39.85 8.77 L40.00 8.00 L40.00 2.00 L39.85 1.23 L39.41 0.59 L38.77 0.15 L38.00 0.00 L2.00 0.00 L1.23 0.15 L0.59 0.59 L0.15 1.23 L0.00 2.00 L0.00 8.00 L0.15 8.77 L0.59 9.41 L1.23 9.85 L2.00 10.00 L38.00 10.00 Z"/></svg></td><td><strong>Louvre flap</strong></td><td class="num">3</td><td class="num">1</td><td><span class="mat acrylic">acrylic</span></td><td class="num mono">40 x 10</td><td>Step 3</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 116.2 76.2" role="img" aria-label="box_base" preserveAspectRatio="xMidYMid meet"><path class="cut" d="M0.00 56.58 L5.00 56.58 L5.00 65.15 L14.09 65.15 L14.09 70.15 L23.33 70.15 L23.33 65.15 L32.27 65.15 L32.27 70.15 L41.51 70.15 L41.51 65.15 L50.45 65.15 L50.45 70.15 L59.70 70.15 L59.70 65.15 L68.64 65.15 L68.64 70.15 L77.88 70.15 L77.88 65.15 L86.82 65.15 L86.82 70.15 L96.06 70.15 L96.06 65.15 L105.15 65.15 L105.15 56.58 L110.15 56.58 L110.15 47.86 L105.15 47.86 L105.15 39.44 L110.15 39.44 L110.15 30.71 L105.15 30.71 L105.15 22.29 L110.15 22.29 L110.15 13.57 L105.15 13.57 L105.15 5.00 L96.06 5.00 L96.06 0.00 L86.82 0.00 L86.82 5.00 L77.88 5.00 L77.88 0.00 L68.64 0.00 L68.64 5.00 L59.70 5.00 L59.70 0.00 L50.45 0.00 L50.45 5.00 L41.51 5.00 L41.51 0.00 L32.27 0.00 L32.27 5.00 L23.33 5.00 L23.33 0.00 L14.09 0.00 L14.09 5.00 L5.00 5.00 L5.00 13.57 L0.00 13.57 L0.00 22.29 L5.00 22.29 L5.00 30.71 L0.00 30.71 L0.00 39.44 L5.00 39.44 L5.00 47.86 L0.00 47.86 L0.00 56.58 Z"/></svg></td><td><strong>Sensor box: base and lid</strong></td><td class="num">2</td><td class="num">2</td><td><span class="mat plywood">plywood</span></td><td class="num mono">110 x 70</td><td>Step 5</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 116.2 56.1" role="img" aria-label="box_front" preserveAspectRatio="xMidYMid meet"><path class="eng" d="M29.57 24.08 L29.57 15.08 L34.08 15.08 L35.58 16.58 L35.58 18.08 L34.08 19.58 L29.57 19.58"/>
+<path class="eng" d="M32.58 19.58 L35.58 24.08"/>
+<path class="eng" d="M41.58 24.08 L41.58 15.08"/>
+<path class="eng" d="M39.33 24.08 L43.83 24.08"/>
+<path class="eng" d="M39.33 15.08 L43.83 15.08"/>
+<path class="eng" d="M47.58 24.08 L47.58 15.08 L52.08 15.08 L53.58 16.58 L53.58 18.08 L52.08 19.58 L47.58 19.58"/>
+<path class="eng" d="M56.58 24.08 L56.58 15.08 L61.08 15.08 L62.58 16.58 L62.58 18.08 L61.08 19.58 L56.58 19.58"/>
+<path class="eng" d="M65.58 15.08 L65.58 24.08 L71.58 24.08"/>
+<path class="eng" d="M80.58 15.08 L74.58 15.08 L74.58 24.08 L80.58 24.08"/>
+<path class="eng" d="M74.58 19.58 L79.08 19.58"/>
+<path class="eng" d="M19.74 36.08 L19.74 32.08 L22.41 36.08 L22.41 32.08"/>
+<path class="eng" d="M26.41 32.74 L25.74 32.08 L24.41 32.08 L23.74 32.74 L23.74 35.41 L24.41 36.08 L25.74 36.08 L26.41 35.41 L26.41 32.74 Z"/>
+<path class="eng" d="M34.41 32.74 L33.74 32.08 L32.41 32.08 L31.74 32.74 L31.74 35.41 L32.41 36.08 L33.74 36.08 L34.41 35.41"/>
+<path class="eng" d="M35.74 36.08 L35.74 33.41 L37.08 32.08 L38.41 33.41 L38.41 36.08"/>
+<path class="eng" d="M35.74 34.08 L38.41 34.08"/>
+<path class="eng" d="M39.74 36.08 L39.74 32.08 L41.08 34.08 L42.41 32.08 L42.41 36.08"/>
+<path class="eng" d="M46.41 32.08 L43.74 32.08 L43.74 36.08 L46.41 36.08"/>
+<path class="eng" d="M43.74 34.08 L45.74 34.08"/>
+<path class="eng" d="M47.74 36.08 L47.74 32.08 L49.74 32.08 L50.41 32.74 L50.41 33.41 L49.74 34.08 L47.74 34.08"/>
+<path class="eng" d="M49.08 34.08 L50.41 36.08"/>
+<path class="eng" d="M51.74 36.08 L51.74 33.41 L53.08 32.08 L54.41 33.41 L54.41 36.08"/>
+<path class="eng" d="M51.74 34.08 L54.41 34.08"/>
+<path class="eng" d="M63.74 36.08 L63.74 32.08 L66.41 36.08 L66.41 32.08"/>
+<path class="eng" d="M70.41 32.74 L69.74 32.08 L68.41 32.08 L67.74 32.74 L67.74 35.41 L68.41 36.08 L69.74 36.08 L70.41 35.41 L70.41 32.74 Z"/>
+<path class="eng" d="M75.74 32.08 L75.74 36.08 L78.41 36.08"/>
+<path class="eng" d="M82.41 32.08 L79.74 32.08 L79.74 36.08 L82.41 36.08"/>
+<path class="eng" d="M79.74 34.08 L81.74 34.08"/>
+<path class="eng" d="M83.74 36.08 L83.74 32.08 L86.41 36.08 L86.41 32.08"/>
+<path class="eng" d="M90.41 32.74 L89.74 32.08 L88.41 32.08 L87.74 32.74 L87.74 33.41 L88.41 34.08 L89.74 34.08 L90.41 34.74 L90.41 35.41 L89.74 36.08 L88.41 36.08 L87.74 35.41"/>
+<path class="cut" d="M0.00 37.15 L5.00 37.15 L5.00 50.15 L14.24 50.15 L14.24 45.15 L23.18 45.15 L23.18 50.15 L32.42 50.15 L32.42 45.15 L41.36 45.15 L41.36 50.15 L50.60 50.15 L50.60 45.15 L59.55 45.15 L59.55 50.15 L68.79 50.15 L68.79 45.15 L77.73 45.15 L77.73 50.15 L86.97 50.15 L86.97 45.15 L95.91 45.15 L95.91 50.15 L105.15 50.15 L105.15 37.15 L110.15 37.15 L110.15 29.00 L105.15 29.00 L105.15 21.15 L110.15 21.15 L110.15 13.00 L105.15 13.00 L105.15 0.00 L95.91 0.00 L95.91 5.00 L86.97 5.00 L86.97 0.00 L77.73 0.00 L77.73 5.00 L68.79 5.00 L68.79 0.00 L59.55 0.00 L59.55 5.00 L50.60 5.00 L50.60 0.00 L41.36 0.00 L41.36 5.00 L32.42 5.00 L32.42 0.00 L23.18 0.00 L23.18 5.00 L14.24 5.00 L14.24 0.00 L5.00 0.00 L5.00 13.00 L0.00 13.00 L0.00 21.15 L5.00 21.15 L5.00 29.00 L0.00 29.00 L0.00 37.15 Z"/></svg></td><td><strong>Sensor box: long walls</strong></td><td class="num">2</td><td class="num">2</td><td><span class="mat plywood">plywood</span></td><td class="num mono">110 x 50</td><td>Step 5</td></tr>
+<tr><td class="tcell"><svg class="thumb" viewBox="-3.0 -3.0 76.2 56.1" role="img" aria-label="box_end_notch" preserveAspectRatio="xMidYMid meet"><path class="cut" d="M0.00 50.15 L13.72 50.15 L13.72 45.15 L22.14 45.15 L22.14 50.15 L29.15 50.15 L29.15 43.15 L41.00 43.15 L41.00 50.15 L48.01 50.15 L48.01 45.15 L56.43 45.15 L56.43 50.15 L70.15 50.15 L70.15 37.00 L65.15 37.00 L65.15 29.15 L70.15 29.15 L70.15 21.00 L65.15 21.00 L65.15 13.15 L70.15 13.15 L70.15 0.00 L56.43 0.00 L56.43 5.00 L48.01 5.00 L48.01 0.00 L39.29 0.00 L39.29 5.00 L30.86 5.00 L30.86 0.00 L22.14 0.00 L22.14 5.00 L13.72 5.00 L13.72 0.00 L0.00 0.00 L0.00 13.15 L5.00 13.15 L5.00 21.00 L0.00 21.00 L0.00 29.15 L5.00 29.15 L5.00 37.00 L0.00 37.00 L0.00 50.15 Z"/></svg></td><td><strong>Sensor box: end walls</strong></td><td class="num">2</td><td class="num">2</td><td><span class="mat plywood">plywood</span></td><td class="num mono">70 x 50</td><td>Step 5</td></tr></tbody>
+    </table></div>
+    <p class="note">Your base sheet may also have an older panel with two lamp holes. Use the re-cut panel with five.</p>
+  </section>
+
+  
+<section class="step" id="stands" aria-labelledby="stands-h">
+  <header class="step-head">
+    <span class="step-no">1</span>
+    <h2 id="stands-h">Build the two stands</h2>
+    <label class="done"><input type="checkbox" id="done-stands" data-step="stands"> Done</label>
+  </header>
+  <div class="step-body">
+    <div class="instr"><p>Each stand is one T-shaped mast and two feet. Nothing is glued: the slots lock it together.</p><ol><li>Take one mast and two feet.</li><li>Turn a foot so its slot faces up. Lower the mast onto it so the two slots cross, at one end of the wide bottom.</li><li>Do the same with the second foot at the other end. The bottoms of the mast and both feet end up level.</li><li>If a joint is loose, a drop of wood glue fixes it. If it is too tight, sand the slot lightly.</li><li>Later: stick a mini breadboard on the plain top of the mast and run the USB cable through the round hole.</li></ol></div>
+    <div class="figs"><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-110.0 -30.0 495.0 460.0" role="img" aria-label="Stand parts" preserveAspectRatio="xMidYMid meet"><g transform="translate(0 0)"><circle class="cut" cx="70.00" cy="115.00" r="3.00"/>
+<path class="cut" d="M0.00 400.00 L9.57 400.00 L9.57 377.50 L14.43 377.50 L14.43 400.00 L125.58 400.00 L125.58 377.50 L130.43 377.50 L130.43 400.00 L140.00 400.00 L140.00 348.00 L139.39 344.94 L137.66 342.34 L135.06 340.61 L132.00 340.00 L111.00 340.00 L108.70 339.54 L106.76 338.24 L105.46 336.30 L105.00 334.00 L105.00 8.00 L104.85 6.44 L104.39 4.94 L103.65 3.56 L102.66 2.34 L101.44 1.35 L100.06 0.61 L98.56 0.15 L97.00 0.00 L43.00 0.00 L41.44 0.15 L39.94 0.61 L38.56 1.35 L37.34 2.34 L36.35 3.56 L35.61 4.94 L35.15 6.44 L35.00 8.00 L35.00 334.00 L34.54 336.30 L33.24 338.24 L31.30 339.54 L29.00 340.00 L8.00 340.00 L4.94 340.61 L2.34 342.34 L0.61 344.94 L0.00 348.00 L0.00 400.00 Z"/></g><g transform="translate(175 355)"><path class="cut" d="M0.00 45.00 L170.00 45.00 L170.00 0.00 L87.42 0.00 L87.42 22.50 L82.58 22.50 L82.58 0.00 L0.00 0.00 L0.00 45.00 Z"/></g><g transform="translate(175 290)"><path class="cut" d="M0.00 45.00 L170.00 45.00 L170.00 0.00 L87.42 0.00 L87.42 22.50 L82.58 22.50 L82.58 0.00 L0.00 0.00 L0.00 45.00 Z"/></g><text class="lbl-strong" x="70.0" y="-10.0" font-size="11" text-anchor="middle">MAST x2</text><text class="lbl-strong" x="260.0" y="280.0" font-size="11" text-anchor="middle">FOOT x4</text><circle class="pin-dot" cx="12.0" cy="389.0" r="2.18"/><path class="lead" d="M12.0 389.0 L-14.0 420.0"/><text class="lbl" x="-18.0" y="423.5" font-size="9.9" text-anchor="end">slot from below</text><circle class="pin-dot" cx="260.0" cy="360.0" r="2.18"/><path class="lead" d="M260.0 360.0 L330.0 340.0"/><text class="lbl" x="334.0" y="343.5" font-size="9.9" text-anchor="start">slot from above</text></svg></div><figcaption>The cut parts. The mast's two slots open downwards, the foot's slot opens upwards.</figcaption></figure><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-110.0 -40.0 400.0 535.0" role="img" aria-label="Stand, front view" preserveAspectRatio="xMidYMid meet"><g transform="translate(0 0)"><circle class="cut" cx="70.00" cy="115.00" r="3.00"/>
+<path class="cut" d="M0.00 400.00 L9.57 400.00 L9.57 377.50 L14.43 377.50 L14.43 400.00 L125.58 400.00 L125.58 377.50 L130.43 377.50 L130.43 400.00 L140.00 400.00 L140.00 348.00 L139.39 344.94 L137.66 342.34 L135.06 340.61 L132.00 340.00 L111.00 340.00 L108.70 339.54 L106.76 338.24 L105.46 336.30 L105.00 334.00 L105.00 8.00 L104.85 6.44 L104.39 4.94 L103.65 3.56 L102.66 2.34 L101.44 1.35 L100.06 0.61 L98.56 0.15 L97.00 0.00 L43.00 0.00 L41.44 0.15 L39.94 0.61 L38.56 1.35 L37.34 2.34 L36.35 3.56 L35.61 4.94 L35.15 6.44 L35.00 8.00 L35.00 334.00 L34.54 336.30 L33.24 338.24 L31.30 339.54 L29.00 340.00 L8.00 340.00 L4.94 340.61 L2.34 342.34 L0.61 344.94 L0.00 348.00 L0.00 400.00 Z"/></g><rect class="ply" x="9.57" y="355.00" width="4.86" height="45.00" rx="0"/><rect class="ply" x="125.58" y="355.00" width="4.86" height="45.00" rx="0"/><rect class="bboard" x="47.00" y="22.00" width="46.00" height="34.00" rx="3"/><rect class="board" x="52.00" y="16.00" width="36.00" height="10.00" rx="2"/><circle class="pin-dot" cx="70.0" cy="40.0" r="2.64"/><path class="lead" d="M70.0 40.0 L150.0 30.0"/><text class="lbl" x="154.8" y="34.2" font-size="12" text-anchor="start">breadboard, stuck on</text><circle class="pin-dot" cx="70.0" cy="115.0" r="2.64"/><path class="lead" d="M70.0 115.0 L150.0 115.0"/><text class="lbl" x="154.8" y="119.2" font-size="12" text-anchor="start">cable hole</text><circle class="pin-dot" cx="12.0" cy="378.0" r="2.64"/><path class="lead" d="M12.0 378.0 L-18.0 330.0"/><text class="lbl" x="-22.8" y="334.2" font-size="12" text-anchor="end">foot, end-on</text><path class="dim" d="M-12 0 L-12 400 M-17.4 0 L-6.6 0 M-17.4 400 L-6.6 400"/><text class="dimt" x="-17.4" y="200.0" font-size="10.8" text-anchor="middle" transform="rotate(-90 -17.4 200.0)">400</text><path class="dim" d="M0 420 L140 420 M0 414.6 L0 425.4 M140 414.6 L140 425.4"/><text class="dimt" x="70.0" y="415.1" font-size="10.8" text-anchor="middle">140</text><text class="cap" x="70.0" y="455.0" font-size="12.600000000000001" text-anchor="middle">FRONT VIEW</text></svg></div><figcaption>Assembled, from the front. Board about 35 cm above the table.</figcaption></figure><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-40.0 -40.0 330.0 535.0" role="img" aria-label="Stand, side view" preserveAspectRatio="xMidYMid meet"><rect class="ply" x="0.00" y="355.00" width="170.00" height="45.00" rx="0"/><rect class="ply" x="82.50" y="0.00" width="5.00" height="400.00" rx="0"/><rect class="bboard-edge" x="83.00" y="0.00" width="4.00" height="100.00" rx="0"/><circle class="pin-dot" cx="85.0" cy="200.0" r="2.64"/><path class="lead" d="M85.0 200.0 L120.0 160.0"/><text class="lbl" x="124.8" y="164.2" font-size="12" text-anchor="start">mast, edge-on</text><circle class="pin-dot" cx="30.0" cy="377.0" r="2.64"/><path class="lead" d="M30.0 377.0 L30.0 330.0"/><text class="lbl" x="34.8" y="334.2" font-size="12" text-anchor="start">foot</text><path class="dim" d="M0 420 L170 420 M0 414.6 L0 425.4 M170 414.6 L170 425.4"/><text class="dimt" x="85.0" y="415.1" font-size="10.8" text-anchor="middle">170</text><text class="cap" x="85.0" y="455.0" font-size="12.600000000000001" text-anchor="middle">SIDE VIEW</text></svg></div><figcaption>Assembled, from the side.</figcaption></figure></div>
+  </div>
+</section>
+<section class="step" id="base" aria-labelledby="base-h">
+  <header class="step-head">
+    <span class="step-no">2</span>
+    <h2 id="base-h">Stack the base</h2>
+    <label class="done"><input type="checkbox" id="done-base" data-step="base"> Done</label>
+  </header>
+  <div class="step-body">
+    <div class="instr"><p>Five layers of 5 mm plywood, all 210 x 100 mm. With 5 mm wood use only three of the five frames.</p><ol><li>Bottom: the plain plate (only four corner holes).</li><li>Then three frames. Turn each one so its small wire notch is at the <strong>back</strong> edge. The channels line up.</li><li>Top: the plate with two slots. The thicker slot (5 mm) is near the <strong>front</strong>, the thin one (3 mm) near the back.</li><li>Line up the corner holes and glue the layers together with wood glue. Leave the slots clear.</li><li>Do not put the sign or panel in yet: the LEDs go into the channel first (step 3).</li></ol></div>
+    <div class="figs"><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-60.0 -24.0 240.0 330.0" role="img" aria-label="Base, exploded side view" preserveAspectRatio="xMidYMid meet"><rect class="ply" x="0.00" y="225.00" width="100.00" height="5.00" rx="0"/><text class="lbl" x="106.0" y="229.2" font-size="6.4" text-anchor="start">bottom plate</text><rect class="ply" x="0.00" y="211.00" width="100.00" height="5.00" rx="0"/><rect class="channel" x="61.00" y="211.00" width="22.00" height="5.00" rx="0"/><text class="lbl" x="106.0" y="215.2" font-size="6.4" text-anchor="start">frame 1</text><rect class="ply" x="0.00" y="197.00" width="100.00" height="5.00" rx="0"/><rect class="channel" x="61.00" y="197.00" width="22.00" height="5.00" rx="0"/><text class="lbl" x="106.0" y="201.2" font-size="6.4" text-anchor="start">frame 2</text><rect class="ply" x="0.00" y="183.00" width="100.00" height="5.00" rx="0"/><rect class="channel" x="61.00" y="183.00" width="22.00" height="5.00" rx="0"/><text class="lbl" x="106.0" y="187.2" font-size="6.4" text-anchor="start">frame 3</text><rect class="ply" x="0.00" y="169.00" width="100.00" height="5.00" rx="0"/><rect class="slot" x="17.60" y="169.00" width="4.86" height="5.00" rx="0"/><rect class="slot" x="70.40" y="169.00" width="3.20" height="5.00" rx="0"/><text class="lbl" x="106.0" y="173.2" font-size="6.4" text-anchor="start">top plate (2 slots)</text><rect class="ply-dark" x="17.60" y="63.00" width="4.86" height="90.00" rx="0"/><rect class="acrylic" x="70.40" y="18.00" width="3.20" height="135.00" rx="0"/><path class="arrow" d="M20.0 155.0 L20.0 167.0"/><path class="arrow-head" d="M20.0 167.0 L17.0 160.7 L23.0 160.7 Z"/><path class="arrow" d="M72.0 155.0 L72.0 167.0"/><path class="arrow-head" d="M72.0 167.0 L69.0 160.7 L75.0 160.7 Z"/><text class="lbl-strong" x="14.0" y="59.0" font-size="6.4" text-anchor="end">PANEL</text><text class="lbl" x="14.0" y="67.0" font-size="5.760000000000001" text-anchor="end">front slot</text><text class="lbl-strong" x="78.0" y="24.0" font-size="6.4" text-anchor="start">ACRYLIC SIGN</text><text class="lbl" x="78.0" y="32.0" font-size="5.760000000000001" text-anchor="start">back slot</text><text class="lbl" x="50.0" y="282.0" font-size="5.760000000000001" text-anchor="middle">dashed = the LED channel inside each frame</text><path class="dim" d="M0 244 L20 244 M0 241.12 L0 246.88 M20 241.12 L20 246.88"/><text class="dimt" x="10.0" y="241.4" font-size="5.760000000000001" text-anchor="middle">20</text><path class="dim" d="M0 256 L72 256 M0 253.12 L0 258.88 M72 253.12 L72 258.88"/><text class="dimt" x="36.0" y="253.4" font-size="5.760000000000001" text-anchor="middle">72 from the front</text><text class="cap" x="0.0" y="270.0" font-size="6.4" text-anchor="start">FRONT</text><text class="cap" x="100.0" y="270.0" font-size="6.4" text-anchor="end">BACK</text></svg></div><figcaption>Side view, pulled apart. The LED channel sits right under the sign's slot.</figcaption></figure><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-30.0 -24.0 300.0 178.0" role="img" aria-label="Top plate" preserveAspectRatio="xMidYMid meet"><g transform="translate(0 0)"><circle class="cut" cx="8.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="8.00" cy="8.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="8.00" r="1.50"/>
+<path class="cut" d="M14.80 29.60 L195.20 29.60 L195.20 26.40 L14.80 26.40 L14.80 29.60 Z"/>
+<path class="cut" d="M14.80 82.43 L195.20 82.43 L195.20 77.57 L14.80 77.57 L14.80 82.43 Z"/>
+<path class="cut" d="M0.00 100.00 L210.00 100.00 L210.00 0.00 L0.00 0.00 L0.00 100.00 Z"/></g><circle class="pin-dot" cx="105.0" cy="80.0" r="1.54"/><path class="lead" d="M105.0 80.0 L105.0 116.0"/><text class="lbl" x="102.2" y="118.5" font-size="7" text-anchor="middle">front slot: panel (5 mm)</text><circle class="pin-dot" cx="150.0" cy="28.0" r="1.54"/><path class="lead" d="M150.0 28.0 L150.0 -10.0"/><text class="lbl" x="147.2" y="-7.6" font-size="7" text-anchor="middle">back slot: acrylic sign (3 mm)</text><text class="cap" x="105.0" y="128.0" font-size="7" text-anchor="middle">FRONT EDGE</text><path class="dim" d="M0 -22 L210 -22 M0 -25.15 L0 -18.85 M210 -25.15 L210 -18.85"/><text class="dimt" x="105.0" y="-24.8" font-size="6.3" text-anchor="middle">210</text></svg></div><figcaption>Top plate, seen from above.</figcaption></figure><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-30.0 -24.0 330.0 163.0" role="img" aria-label="Frame" preserveAspectRatio="xMidYMid meet"><g transform="translate(0 0)"><circle class="cut" cx="8.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="8.00" cy="8.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="8.00" r="1.50"/>
+<path class="cut" d="M0.00 100.00 L210.00 100.00 L210.00 0.00 L110.00 0.00 L110.00 17.00 L197.00 17.00 L197.00 39.00 L13.00 39.00 L13.00 17.00 L100.00 17.00 L100.00 0.00 L0.00 0.00 L0.00 100.00 Z"/></g><circle class="pin-dot" cx="105.0" cy="3.0" r="1.54"/><path class="lead" d="M105.0 3.0 L140.0 -12.0"/><text class="lbl" x="142.8" y="-9.6" font-size="7" text-anchor="start">wire notch: always at the BACK</text><circle class="pin-dot" cx="30.0" cy="28.0" r="1.54"/><path class="lead" d="M30.0 28.0 L30.0 62.0"/><text class="lbl" x="32.8" y="64.5" font-size="7" text-anchor="start">LED channel</text><text class="cap" x="105.0" y="115.0" font-size="7" text-anchor="middle">FRONT EDGE</text></svg></div><figcaption>One frame, seen from above. Two are spare.</figcaption></figure></div>
+  </div>
+</section>
+<section class="step" id="sign" aria-labelledby="sign-h">
+  <header class="step-head">
+    <span class="step-no">3</span>
+    <h2 id="sign-h">Light and fit the acrylic sign</h2>
+    <label class="done"><input type="checkbox" id="done-sign" data-step="sign"> Done</label>
+  </header>
+  <div class="step-body">
+    <div class="instr"><p>The LEDs sit in the channel and shine up into the bottom edge of the acrylic, so the engraved lines glow.</p><ol><li>Lay the two RGB LED modules flat in the channel, LEDs pointing up, about a third of the way in from each end.</li><li>Run their wires out through the notch at the back to the room board.</li><li>Push the louvre servo into the rectangle on the sign from the back, and glue one acrylic flap onto its horn.</li><li>Fit the horn only after the room board has moved the servo to its rest position.</li><li>Drop the sign's bottom edge into the thin back slot. It should stand straight with the LEDs right under it.</li></ol></div>
+    <div class="figs"><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-30.0 -24.0 350.0 163.0" role="img" aria-label="LED modules in the frame channel" preserveAspectRatio="xMidYMid meet"><g transform="translate(0 0)"><circle class="cut" cx="8.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="8.00" cy="8.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="92.00" r="1.50"/>
+<circle class="cut" cx="202.00" cy="8.00" r="1.50"/>
+<path class="cut" d="M0.00 100.00 L210.00 100.00 L210.00 0.00 L110.00 0.00 L110.00 17.00 L197.00 17.00 L197.00 39.00 L13.00 39.00 L13.00 17.00 L100.00 17.00 L100.00 0.00 L0.00 0.00 L0.00 100.00 Z"/></g><rect class="board" x="50.00" y="20.50" width="20.00" height="15.00" rx="2"/><circle class="led" cx="60" cy="28" r="3.2"/><rect class="board" x="140.00" y="20.50" width="20.00" height="15.00" rx="2"/><circle class="led" cx="150" cy="28" r="3.2"/><path class="wire" d="M60 35 C60 46, 104 44, 104 0"/><path class="wire" d="M150 35 C150 46, 106 44, 106 0"/><circle class="pin-dot" cx="60.0" cy="28.0" r="1.54"/><path class="lead" d="M60.0 28.0 L40.0 70.0"/><text class="lbl" x="42.8" y="72.5" font-size="7" text-anchor="start">RGB module, LED facing UP</text><circle class="pin-dot" cx="150.0" cy="28.0" r="1.54"/><path class="lead" d="M150.0 28.0 L170.0 70.0"/><text class="lbl" x="172.8" y="72.5" font-size="7" text-anchor="start">second RGB module</text><circle class="pin-dot" cx="105.0" cy="2.0" r="1.54"/><path class="lead" d="M105.0 2.0 L150.0 -12.0"/><text class="lbl" x="152.8" y="-9.6" font-size="7" text-anchor="start">wires out through the notch</text><text class="cap" x="105.0" y="115.0" font-size="7" text-anchor="middle">FRONT EDGE</text></svg></div><figcaption>Two RGB modules in the channel (seen from above, before the top plate goes on).</figcaption></figure><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-30.0 -24.0 360.0 208.0" role="img" aria-label="Acrylic sign" preserveAspectRatio="xMidYMid meet"><g transform="translate(0 0)"><path class="eng" d="M10.00 108.00 L170.00 108.00 L170.00 12.00 L10.00 12.00 L10.00 108.00 Z"/>
+<path class="eng" d="M10.00 90.00 L22.00 90.00 L22.00 54.00 L10.00 54.00"/>
+<path class="eng" d="M10.00 72.00 L22.00 72.00"/>
+<path class="eng" d="M90.00 12.00 L90.00 22.00"/>
+<path class="eng" d="M82.00 32.00 L98.00 32.00 L94.00 22.00 L86.00 22.00 L82.00 32.00 Z"/>
+<circle class="eng" cx="90.00" cy="36.00" r="3.00"/>
+<path class="eng" d="M160.00 40.25 L161.91 39.87 L163.54 38.79 L164.62 37.16 L165.00 35.25 L165.00 24.75 L164.62 22.84 L163.54 21.21 L161.91 20.13 L160.00 19.75 L132.00 19.75 L130.09 20.13 L128.46 21.21 L127.38 22.84 L127.00 24.75 L127.00 35.25 L127.38 37.16 L128.46 38.79 L130.09 39.87 L132.00 40.25 L160.00 40.25 Z"/>
+<path class="eng" d="M134.00 45.25 L137.00 55.25"/>
+<path class="eng" d="M146.00 45.25 L149.00 55.25"/>
+<path class="eng" d="M158.00 45.25 L161.00 55.25"/>
+<path class="eng" d="M118.00 108.00 L118.00 80.00 L166.00 80.00 L166.00 108.00"/>
+<path class="eng" d="M90.00 76.00 L90.00 96.00 L106.00 96.00"/>
+<path class="eng" d="M92.00 96.00 L92.00 108.00"/>
+<path class="eng" d="M104.00 96.00 L104.00 108.00"/>
+<circle class="eng" cx="97.00" cy="64.00" r="5.00"/>
+<path class="eng" d="M97.00 69.00 L97.00 94.00 L111.00 94.00 L111.00 108.00"/>
+<path class="eng" d="M97.00 74.00 L108.00 78.00 L116.00 78.00"/>
+<path class="eng" d="M25.39 27.88 A8.00 8.00 0 0 0 31.88 21.39"/>
+<path class="eng" d="M26.43 33.79 A14.00 14.00 0 0 0 37.79 22.43"/>
+<path class="eng" d="M27.47 39.70 A20.00 20.00 0 0 0 43.70 23.47"/>
+<path class="eng" d="M28.51 45.61 A26.00 26.00 0 0 0 49.61 24.51"/>
+<circle class="eng" cx="24.00" cy="20.00" r="2.00"/>
+<path class="eng" d="M56.00 126.00 L56.00 114.00 L62.00 114.00 L64.00 116.00 L64.00 118.00 L62.00 120.00 L56.00 120.00"/>
+<path class="eng" d="M60.00 120.00 L64.00 126.00"/>
+<path class="eng" d="M72.00 126.00 L72.00 114.00"/>
+<path class="eng" d="M69.00 126.00 L75.00 126.00"/>
+<path class="eng" d="M69.00 114.00 L75.00 114.00"/>
+<path class="eng" d="M80.00 126.00 L80.00 114.00 L86.00 114.00 L88.00 116.00 L88.00 118.00 L86.00 120.00 L80.00 120.00"/>
+<path class="eng" d="M92.00 126.00 L92.00 114.00 L98.00 114.00 L100.00 116.00 L100.00 118.00 L98.00 120.00 L92.00 120.00"/>
+<path class="eng" d="M104.00 114.00 L104.00 126.00 L112.00 126.00"/>
+<path class="eng" d="M124.00 114.00 L116.00 114.00 L116.00 126.00 L124.00 126.00"/>
+<path class="eng" d="M116.00 120.00 L122.00 120.00"/>
+<path class="cut" d="M134.50 36.25 L157.50 36.25 L157.50 23.75 L134.50 23.75 L134.50 36.25 Z"/>
+<circle class="cut" cx="132.00" cy="30.00" r="1.00"/>
+<circle class="cut" cx="160.00" cy="30.00" r="1.00"/>
+<path class="cut" d="M0.00 135.00 L180.00 135.00 L180.00 0.00 L0.00 0.00 L0.00 135.00 Z"/></g><circle class="pin-dot" cx="146.0" cy="30.0" r="1.54"/><path class="lead" d="M146.0 30.0 L200.0 18.0"/><text class="lbl" x="202.8" y="20.4" font-size="7" text-anchor="start">louvre servo goes through here</text><circle class="pin-dot" cx="146.0" cy="38.0" r="1.54"/><path class="lead" d="M146.0 38.0 L200.0 44.0"/><text class="lbl" x="202.8" y="46.5" font-size="7" text-anchor="start">flap glued on its horn</text><path class="glow" d="M10 135 L170 135"/><circle class="pin-dot" cx="90.0" cy="133.0" r="1.54"/><path class="lead" d="M90.0 133.0 L90.0 160.0"/><text class="lbl" x="87.2" y="162.4" font-size="7" text-anchor="middle">bottom 5 mm drops into the back slot; light enters this edge</text></svg></div><figcaption>The acrylic sign. Red = cut, blue = engraved art.</figcaption></figure></div>
+  </div>
+</section>
+<section class="step" id="panel" aria-labelledby="panel-h">
+  <header class="step-head">
+    <span class="step-no">4</span>
+    <h2 id="panel-h">Fit the instrument panel</h2>
+    <label class="done"><input type="checkbox" id="done-panel" data-step="panel"> Done</label>
+  </header>
+  <div class="step-body">
+    <div class="instr"><p>Use the re-cut panel with five lamp holes. Each lamp is a 5 mm LED with its own 220 ohm resistor.</p><ol><li>Screw or hot-glue the gauge servo into its rectangle from behind, shaft towards the right end of the cut-out.</li><li>Glue one acrylic needle onto the servo horn, after the room board has parked the servo at CALM.</li><li>Push the rotary encoder's shaft through the round hole and put its nut on.</li><li>Push the five LEDs through their holes from behind. Join all five short legs to one ground wire.</li><li>Drop the panel's bottom edge into the thick front slot.</li></ol></div>
+    <div class="figs"><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-130.0 -34.0 405.0 170.0" role="img" aria-label="Instrument panel" preserveAspectRatio="xMidYMid meet"><g transform="translate(0 0)"><path class="eng" d="M92.35 35.37 A34.00 34.00 0 0 0 28.45 35.37"/>
+<path class="eng" d="M28.45 35.37 L35.97 38.11"/>
+<path class="eng" d="M33.43 26.30 L37.39 29.35"/>
+<path class="eng" d="M40.90 19.15 L43.77 23.24"/>
+<path class="eng" d="M50.18 14.57 L51.68 19.34"/>
+<path class="eng" d="M60.40 13.00 L60.40 21.00"/>
+<path class="eng" d="M70.62 14.57 L69.12 19.34"/>
+<path class="eng" d="M79.90 19.15 L77.03 23.24"/>
+<path class="eng" d="M87.37 26.30 L83.41 29.35"/>
+<path class="eng" d="M92.35 35.37 L84.83 38.11"/>
+<path class="eng" d="M16.73 41.67 L16.07 41.00 L14.73 41.00 L14.07 41.67 L14.07 44.33 L14.73 45.00 L16.07 45.00 L16.73 44.33"/>
+<path class="eng" d="M18.07 45.00 L18.07 42.33 L19.40 41.00 L20.73 42.33 L20.73 45.00"/>
+<path class="eng" d="M18.07 43.00 L20.73 43.00"/>
+<path class="eng" d="M22.07 41.00 L22.07 45.00 L24.73 45.00"/>
+<path class="eng" d="M26.07 45.00 L26.07 41.00 L27.40 43.00 L28.73 41.00 L28.73 45.00"/>
+<path class="eng" d="M93.97 45.00 L93.97 41.00 L95.30 43.00 L96.63 41.00 L96.63 45.00"/>
+<path class="eng" d="M100.63 41.67 L99.97 41.00 L98.63 41.00 L97.97 41.67 L97.97 44.33 L98.63 45.00 L99.97 45.00 L100.63 44.33 L100.63 41.67 Z"/>
+<path class="eng" d="M101.97 41.00 L103.30 45.00 L104.63 41.00"/>
+<path class="eng" d="M107.30 45.00 L107.30 41.00"/>
+<path class="eng" d="M106.30 45.00 L108.30 45.00"/>
+<path class="eng" d="M106.30 41.00 L108.30 41.00"/>
+<path class="eng" d="M109.97 45.00 L109.97 41.00 L112.63 45.00 L112.63 41.00"/>
+<path class="eng" d="M116.63 41.67 L115.97 41.00 L114.63 41.00 L113.97 41.67 L113.97 44.33 L114.63 45.00 L115.97 45.00 L116.63 44.33 L116.63 43.00 L115.30 43.00"/>
+<path class="eng" d="M90.08 26.50 L90.08 23.00 L91.25 24.75 L92.42 23.00 L92.42 26.50"/>
+<path class="eng" d="M95.92 23.58 L95.33 23.00 L94.17 23.00 L93.58 23.58 L93.58 25.92 L94.17 26.50 L95.33 26.50 L95.92 25.92 L95.92 23.58 Z"/>
+<path class="eng" d="M97.08 23.00 L99.42 23.00"/>
+<path class="eng" d="M98.25 23.00 L98.25 26.50"/>
+<path class="eng" d="M101.75 26.50 L101.75 23.00"/>
+<path class="eng" d="M100.88 26.50 L102.62 26.50"/>
+<path class="eng" d="M100.88 23.00 L102.62 23.00"/>
+<path class="eng" d="M106.42 23.58 L105.83 23.00 L104.67 23.00 L104.08 23.58 L104.08 25.92 L104.67 26.50 L105.83 26.50 L106.42 25.92 L106.42 23.58 Z"/>
+<path class="eng" d="M107.58 26.50 L107.58 23.00 L109.92 26.50 L109.92 23.00"/>
+<path class="eng" d="M111.17 29.08 L110.58 28.50 L109.42 28.50 L108.83 29.08 L108.83 29.67 L109.42 30.25 L110.58 30.25 L111.17 30.83 L111.17 31.42 L110.58 32.00 L109.42 32.00 L108.83 31.42"/>
+<path class="eng" d="M114.67 29.08 L114.08 28.50 L112.92 28.50 L112.33 29.08 L112.33 31.42 L112.92 32.00 L114.08 32.00 L114.67 31.42 L114.67 29.08 Z"/>
+<path class="eng" d="M115.83 28.50 L115.83 31.42 L116.42 32.00 L117.58 32.00 L118.17 31.42 L118.17 28.50"/>
+<path class="eng" d="M119.33 32.00 L119.33 28.50 L121.67 32.00 L121.67 28.50"/>
+<path class="eng" d="M122.83 32.00 L122.83 28.50 L124.29 28.50 L125.17 29.38 L125.17 31.12 L124.29 32.00 L122.83 32.00 Z"/>
+<path class="eng" d="M128.17 23.58 L127.58 23.00 L126.42 23.00 L125.83 23.58 L125.83 24.17 L126.42 24.75 L127.58 24.75 L128.17 25.33 L128.17 25.92 L127.58 26.50 L126.42 26.50 L125.83 25.92"/>
+<path class="eng" d="M129.33 26.50 L129.33 23.00"/>
+<path class="eng" d="M131.67 26.50 L131.67 23.00"/>
+<path class="eng" d="M129.33 24.75 L131.67 24.75"/>
+<path class="eng" d="M132.83 26.50 L132.83 24.17 L134.00 23.00 L135.17 24.17 L135.17 26.50"/>
+<path class="eng" d="M132.83 24.75 L135.17 24.75"/>
+<path class="eng" d="M136.33 26.50 L136.33 23.00"/>
+<path class="eng" d="M138.67 23.00 L136.33 25.04"/>
+<path class="eng" d="M137.27 24.22 L138.67 26.50"/>
+<path class="eng" d="M142.17 23.00 L139.83 23.00 L139.83 26.50 L142.17 26.50"/>
+<path class="eng" d="M139.83 24.75 L141.58 24.75"/>
+<path class="eng" d="M144.58 32.00 L144.58 28.50 L146.92 32.00 L146.92 28.50"/>
+<path class="eng" d="M150.42 28.50 L148.08 28.50 L148.08 32.00 L150.42 32.00"/>
+<path class="eng" d="M148.08 30.25 L149.83 30.25"/>
+<path class="eng" d="M151.58 32.00 L151.58 29.67 L152.75 28.50 L153.92 29.67 L153.92 32.00"/>
+<path class="eng" d="M151.58 30.25 L153.92 30.25"/>
+<path class="eng" d="M155.08 32.00 L155.08 28.50 L156.83 28.50 L157.42 29.08 L157.42 29.67 L156.83 30.25 L155.08 30.25"/>
+<path class="eng" d="M156.25 30.25 L157.42 32.00"/>
+<path class="eng" d="M158.08 26.50 L158.08 23.00 L159.83 23.00 L160.42 23.58 L160.42 24.17 L159.83 24.75 L158.08 24.75"/>
+<path class="eng" d="M159.25 24.75 L160.42 26.50"/>
+<path class="eng" d="M162.75 26.50 L162.75 23.00"/>
+<path class="eng" d="M161.88 26.50 L163.62 26.50"/>
+<path class="eng" d="M161.88 23.00 L163.62 23.00"/>
+<path class="eng" d="M165.08 26.50 L165.08 23.00 L166.83 23.00 L167.42 23.58 L167.42 24.17 L166.83 24.75 L165.08 24.75"/>
+<path class="eng" d="M168.58 26.50 L168.58 23.00 L170.33 23.00 L170.92 23.58 L170.92 24.17 L170.33 24.75 L168.58 24.75"/>
+<path class="eng" d="M172.08 23.00 L172.08 26.50 L174.42 26.50"/>
+<path class="eng" d="M177.92 23.00 L175.58 23.00 L175.58 26.50 L177.92 26.50"/>
+<path class="eng" d="M175.58 24.75 L177.33 24.75"/>
+<path class="eng" d="M159.50 22.00 L159.50 12.00"/>
+<path class="cut" d="M43.50 53.25 L66.50 53.25 L66.50 40.75 L43.50 40.75 L43.50 53.25 Z"/>
+<circle class="cut" cx="41.00" cy="47.00" r="1.00"/>
+<circle class="cut" cx="69.00" cy="47.00" r="1.00"/>
+<circle class="cut" cx="135.00" cy="51.00" r="3.60"/>
+<circle class="cut" cx="100.00" cy="17.00" r="2.55"/>
+<circle class="cut" cx="117.00" cy="17.00" r="2.55"/>
+<circle class="cut" cx="134.00" cy="17.00" r="2.55"/>
+<circle class="cut" cx="151.00" cy="17.00" r="2.55"/>
+<circle class="cut" cx="168.00" cy="17.00" r="2.55"/>
+<path class="cut" d="M0.00 90.00 L180.00 90.00 L180.00 0.00 L0.00 0.00 L0.00 90.00 Z"/></g><circle class="pin-dot" cx="55.0" cy="47.0" r="1.36"/><path class="lead" d="M55.0 47.0 L-8.0 69.0"/><text class="lbl" x="-10.5" y="71.2" font-size="6.2" text-anchor="end">gauge servo, screwed in from BEHIND</text><circle class="pin-dot" cx="60.4" cy="47.0" r="1.36"/><path class="lead" d="M60.4 47.0 L-8.0 23.0"/><text class="lbl" x="-10.5" y="25.2" font-size="6.2" text-anchor="end">needle glued on the horn</text><circle class="pin-dot" cx="135.0" cy="51.0" r="1.36"/><path class="lead" d="M135.0 51.0 L196.0 65.0"/><text class="lbl" x="198.5" y="67.2" font-size="6.2" text-anchor="start">knob (rotary encoder)</text><circle class="pin-dot" cx="100.0" cy="17.0" r="1.30"/><path class="lead" d="M100.0 17.0 L100.0 -12.0"/><text class="lbl" x="97.6" y="-9.9" font-size="5.89" text-anchor="middle">pin 17</text><circle class="pin-dot" cx="117.0" cy="17.0" r="1.30"/><path class="lead" d="M117.0 17.0 L117.0 -21.0"/><text class="lbl" x="114.6" y="-18.9" font-size="5.89" text-anchor="middle">pin 13</text><circle class="pin-dot" cx="134.0" cy="17.0" r="1.30"/><path class="lead" d="M134.0 17.0 L134.0 -12.0"/><text class="lbl" x="131.6" y="-9.9" font-size="5.89" text-anchor="middle">pin 40</text><circle class="pin-dot" cx="151.0" cy="17.0" r="1.30"/><path class="lead" d="M151.0 17.0 L151.0 -21.0"/><text class="lbl" x="148.6" y="-18.9" font-size="5.89" text-anchor="middle">pin 41</text><circle class="pin-dot" cx="168.0" cy="17.0" r="1.30"/><path class="lead" d="M168.0 17.0 L168.0 -12.0"/><text class="lbl" x="165.6" y="-9.9" font-size="5.89" text-anchor="middle">pin 18</text><text class="lbl" x="90.0" y="101.0" font-size="6.2" text-anchor="middle">bottom 5 mm drops into the front slot</text></svg></div><figcaption>The panel, seen from the front. Lamp names are engraved under each hole.</figcaption></figure></div>
+  </div>
+</section>
+<section class="step" id="box" aria-labelledby="box-h">
+  <header class="step-head">
+    <span class="step-no">5</span>
+    <h2 id="box-h">Close the sensor box</h2>
+    <label class="done"><input type="checkbox" id="done-box" data-step="box"> Done</label>
+  </header>
+  <div class="step-body">
+    <div class="instr"><p>A box with no lens and no opening, so it is clear the sensor sees nothing. Only the USB cable comes out.</p><ol><li>Find the six panels: base and lid (110 x 70), two long walls (110 x 50), two end walls (70 x 50).</li><li>Press the four walls onto the base. The engraved wall faces out. The wall with the small notch is an end wall, notch at the bottom.</li><li>Test one corner first. Glue only if a joint is loose.</li><li>Put the sensor board inside, loose or taped, and feed its USB cable out through the notch.</li><li>Push the lid on without glue so it can come off.</li></ol></div>
+    <div class="figs"><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-16.0 -16.0 267.0 242.0" role="img" aria-label="Sensor box panels" preserveAspectRatio="xMidYMid meet"><g transform="translate(0 0)"><path class="cut" d="M0.00 56.58 L5.00 56.58 L5.00 65.15 L14.09 65.15 L14.09 70.15 L23.33 70.15 L23.33 65.15 L32.27 65.15 L32.27 70.15 L41.51 70.15 L41.51 65.15 L50.45 65.15 L50.45 70.15 L59.70 70.15 L59.70 65.15 L68.64 65.15 L68.64 70.15 L77.88 70.15 L77.88 65.15 L86.82 65.15 L86.82 70.15 L96.06 70.15 L96.06 65.15 L105.15 65.15 L105.15 56.58 L110.15 56.58 L110.15 47.86 L105.15 47.86 L105.15 39.44 L110.15 39.44 L110.15 30.71 L105.15 30.71 L105.15 22.29 L110.15 22.29 L110.15 13.57 L105.15 13.57 L105.15 5.00 L96.06 5.00 L96.06 0.00 L86.82 0.00 L86.82 5.00 L77.88 5.00 L77.88 0.00 L68.64 0.00 L68.64 5.00 L59.70 5.00 L59.70 0.00 L50.45 0.00 L50.45 5.00 L41.51 5.00 L41.51 0.00 L32.27 0.00 L32.27 5.00 L23.33 5.00 L23.33 0.00 L14.09 0.00 L14.09 5.00 L5.00 5.00 L5.00 13.57 L0.00 13.57 L0.00 22.29 L5.00 22.29 L5.00 30.71 L0.00 30.71 L0.00 39.44 L5.00 39.44 L5.00 47.86 L0.00 47.86 L0.00 56.58 Z"/></g><text class="lbl-strong" x="0.0" y="-3.0" font-size="7" text-anchor="start">BASE</text><g transform="translate(125 0)"><path class="cut" d="M0.00 56.58 L5.00 56.58 L5.00 65.15 L14.09 65.15 L14.09 70.15 L23.33 70.15 L23.33 65.15 L32.27 65.15 L32.27 70.15 L41.51 70.15 L41.51 65.15 L50.45 65.15 L50.45 70.15 L59.70 70.15 L59.70 65.15 L68.64 65.15 L68.64 70.15 L77.88 70.15 L77.88 65.15 L86.82 65.15 L86.82 70.15 L96.06 70.15 L96.06 65.15 L105.15 65.15 L105.15 56.58 L110.15 56.58 L110.15 47.86 L105.15 47.86 L105.15 39.44 L110.15 39.44 L110.15 30.71 L105.15 30.71 L105.15 22.29 L110.15 22.29 L110.15 13.57 L105.15 13.57 L105.15 5.00 L96.06 5.00 L96.06 0.00 L86.82 0.00 L86.82 5.00 L77.88 5.00 L77.88 0.00 L68.64 0.00 L68.64 5.00 L59.70 5.00 L59.70 0.00 L50.45 0.00 L50.45 5.00 L41.51 5.00 L41.51 0.00 L32.27 0.00 L32.27 5.00 L23.33 5.00 L23.33 0.00 L14.09 0.00 L14.09 5.00 L5.00 5.00 L5.00 13.57 L0.00 13.57 L0.00 22.29 L5.00 22.29 L5.00 30.71 L0.00 30.71 L0.00 39.44 L5.00 39.44 L5.00 47.86 L0.00 47.86 L0.00 56.58 Z"/></g><text class="lbl-strong" x="125.0" y="-3.0" font-size="7" text-anchor="start">LID (not glued)</text><g transform="translate(0 88)"><path class="eng" d="M29.57 24.08 L29.57 15.08 L34.08 15.08 L35.58 16.58 L35.58 18.08 L34.08 19.58 L29.57 19.58"/>
+<path class="eng" d="M32.58 19.58 L35.58 24.08"/>
+<path class="eng" d="M41.58 24.08 L41.58 15.08"/>
+<path class="eng" d="M39.33 24.08 L43.83 24.08"/>
+<path class="eng" d="M39.33 15.08 L43.83 15.08"/>
+<path class="eng" d="M47.58 24.08 L47.58 15.08 L52.08 15.08 L53.58 16.58 L53.58 18.08 L52.08 19.58 L47.58 19.58"/>
+<path class="eng" d="M56.58 24.08 L56.58 15.08 L61.08 15.08 L62.58 16.58 L62.58 18.08 L61.08 19.58 L56.58 19.58"/>
+<path class="eng" d="M65.58 15.08 L65.58 24.08 L71.58 24.08"/>
+<path class="eng" d="M80.58 15.08 L74.58 15.08 L74.58 24.08 L80.58 24.08"/>
+<path class="eng" d="M74.58 19.58 L79.08 19.58"/>
+<path class="eng" d="M19.74 36.08 L19.74 32.08 L22.41 36.08 L22.41 32.08"/>
+<path class="eng" d="M26.41 32.74 L25.74 32.08 L24.41 32.08 L23.74 32.74 L23.74 35.41 L24.41 36.08 L25.74 36.08 L26.41 35.41 L26.41 32.74 Z"/>
+<path class="eng" d="M34.41 32.74 L33.74 32.08 L32.41 32.08 L31.74 32.74 L31.74 35.41 L32.41 36.08 L33.74 36.08 L34.41 35.41"/>
+<path class="eng" d="M35.74 36.08 L35.74 33.41 L37.08 32.08 L38.41 33.41 L38.41 36.08"/>
+<path class="eng" d="M35.74 34.08 L38.41 34.08"/>
+<path class="eng" d="M39.74 36.08 L39.74 32.08 L41.08 34.08 L42.41 32.08 L42.41 36.08"/>
+<path class="eng" d="M46.41 32.08 L43.74 32.08 L43.74 36.08 L46.41 36.08"/>
+<path class="eng" d="M43.74 34.08 L45.74 34.08"/>
+<path class="eng" d="M47.74 36.08 L47.74 32.08 L49.74 32.08 L50.41 32.74 L50.41 33.41 L49.74 34.08 L47.74 34.08"/>
+<path class="eng" d="M49.08 34.08 L50.41 36.08"/>
+<path class="eng" d="M51.74 36.08 L51.74 33.41 L53.08 32.08 L54.41 33.41 L54.41 36.08"/>
+<path class="eng" d="M51.74 34.08 L54.41 34.08"/>
+<path class="eng" d="M63.74 36.08 L63.74 32.08 L66.41 36.08 L66.41 32.08"/>
+<path class="eng" d="M70.41 32.74 L69.74 32.08 L68.41 32.08 L67.74 32.74 L67.74 35.41 L68.41 36.08 L69.74 36.08 L70.41 35.41 L70.41 32.74 Z"/>
+<path class="eng" d="M75.74 32.08 L75.74 36.08 L78.41 36.08"/>
+<path class="eng" d="M82.41 32.08 L79.74 32.08 L79.74 36.08 L82.41 36.08"/>
+<path class="eng" d="M79.74 34.08 L81.74 34.08"/>
+<path class="eng" d="M83.74 36.08 L83.74 32.08 L86.41 36.08 L86.41 32.08"/>
+<path class="eng" d="M90.41 32.74 L89.74 32.08 L88.41 32.08 L87.74 32.74 L87.74 33.41 L88.41 34.08 L89.74 34.08 L90.41 34.74 L90.41 35.41 L89.74 36.08 L88.41 36.08 L87.74 35.41"/>
+<path class="cut" d="M0.00 37.15 L5.00 37.15 L5.00 50.15 L14.24 50.15 L14.24 45.15 L23.18 45.15 L23.18 50.15 L32.42 50.15 L32.42 45.15 L41.36 45.15 L41.36 50.15 L50.60 50.15 L50.60 45.15 L59.55 45.15 L59.55 50.15 L68.79 50.15 L68.79 45.15 L77.73 45.15 L77.73 50.15 L86.97 50.15 L86.97 45.15 L95.91 45.15 L95.91 50.15 L105.15 50.15 L105.15 37.15 L110.15 37.15 L110.15 29.00 L105.15 29.00 L105.15 21.15 L110.15 21.15 L110.15 13.00 L105.15 13.00 L105.15 0.00 L95.91 0.00 L95.91 5.00 L86.97 5.00 L86.97 0.00 L77.73 0.00 L77.73 5.00 L68.79 5.00 L68.79 0.00 L59.55 0.00 L59.55 5.00 L50.60 5.00 L50.60 0.00 L41.36 0.00 L41.36 5.00 L32.42 5.00 L32.42 0.00 L23.18 0.00 L23.18 5.00 L14.24 5.00 L14.24 0.00 L5.00 0.00 L5.00 13.00 L0.00 13.00 L0.00 21.15 L5.00 21.15 L5.00 29.00 L0.00 29.00 L0.00 37.15 Z"/></g><text class="lbl-strong" x="0.0" y="85.0" font-size="7" text-anchor="start">FRONT WALL (engraved face OUT)</text><g transform="translate(125 88)"><path class="cut" d="M0.00 37.15 L5.00 37.15 L5.00 50.15 L14.24 50.15 L14.24 45.15 L23.18 45.15 L23.18 50.15 L32.42 50.15 L32.42 45.15 L41.36 45.15 L41.36 50.15 L50.60 50.15 L50.60 45.15 L59.55 45.15 L59.55 50.15 L68.79 50.15 L68.79 45.15 L77.73 45.15 L77.73 50.15 L86.97 50.15 L86.97 45.15 L95.91 45.15 L95.91 50.15 L105.15 50.15 L105.15 37.15 L110.15 37.15 L110.15 29.00 L105.15 29.00 L105.15 21.15 L110.15 21.15 L110.15 13.00 L105.15 13.00 L105.15 0.00 L95.91 0.00 L95.91 5.00 L86.97 5.00 L86.97 0.00 L77.73 0.00 L77.73 5.00 L68.79 5.00 L68.79 0.00 L59.55 0.00 L59.55 5.00 L50.60 5.00 L50.60 0.00 L41.36 0.00 L41.36 5.00 L32.42 5.00 L32.42 0.00 L23.18 0.00 L23.18 5.00 L14.24 5.00 L14.24 0.00 L5.00 0.00 L5.00 13.00 L0.00 13.00 L0.00 21.15 L5.00 21.15 L5.00 29.00 L0.00 29.00 L0.00 37.15 Z"/></g><text class="lbl-strong" x="125.0" y="85.0" font-size="7" text-anchor="start">BACK WALL</text><g transform="translate(0 156)"><path class="cut" d="M0.00 50.15 L13.72 50.15 L13.72 45.15 L22.14 45.15 L22.14 50.15 L29.15 50.15 L29.15 43.15 L41.00 43.15 L41.00 50.15 L48.01 50.15 L48.01 45.15 L56.43 45.15 L56.43 50.15 L70.15 50.15 L70.15 37.00 L65.15 37.00 L65.15 29.15 L70.15 29.15 L70.15 21.00 L65.15 21.00 L65.15 13.15 L70.15 13.15 L70.15 0.00 L56.43 0.00 L56.43 5.00 L48.01 5.00 L48.01 0.00 L39.29 0.00 L39.29 5.00 L30.86 5.00 L30.86 0.00 L22.14 0.00 L22.14 5.00 L13.72 5.00 L13.72 0.00 L0.00 0.00 L0.00 13.15 L5.00 13.15 L5.00 21.00 L0.00 21.00 L0.00 29.15 L5.00 29.15 L5.00 37.00 L0.00 37.00 L0.00 50.15 Z"/></g><text class="lbl-strong" x="0.0" y="153.0" font-size="7" text-anchor="start">END WALL with USB notch</text><g transform="translate(125 156)"><path class="cut" d="M0.00 50.15 L13.72 50.15 L13.72 45.15 L22.14 45.15 L22.14 50.15 L30.86 50.15 L30.86 45.15 L39.29 45.15 L39.29 50.15 L48.01 50.15 L48.01 45.15 L56.43 45.15 L56.43 50.15 L70.15 50.15 L70.15 37.00 L65.15 37.00 L65.15 29.15 L70.15 29.15 L70.15 21.00 L65.15 21.00 L65.15 13.15 L70.15 13.15 L70.15 0.00 L56.43 0.00 L56.43 5.00 L48.01 5.00 L48.01 0.00 L39.29 0.00 L39.29 5.00 L30.86 5.00 L30.86 0.00 L22.14 0.00 L22.14 5.00 L13.72 5.00 L13.72 0.00 L0.00 0.00 L0.00 13.15 L5.00 13.15 L5.00 21.00 L0.00 21.00 L0.00 29.15 L5.00 29.15 L5.00 37.00 L0.00 37.00 L0.00 50.15 Z"/></g><text class="lbl-strong" x="125.0" y="153.0" font-size="7" text-anchor="start">END WALL</text><circle class="pin-dot" cx="35.0" cy="202.5" r="1.54"/><path class="lead" d="M35.0 202.5 L95.0 218.0"/><text class="lbl" x="97.8" y="220.4" font-size="7" text-anchor="start">USB notch</text></svg></div><figcaption>The six panels as cut.</figcaption></figure><figure class="fig"><div class="scroll"><svg class="dwg" viewBox="-180.6 -134.0 405.9 294.0" role="img" aria-label="Sensor box assembled"><path class="ply" d="M-60.6 35.0 L34.6 90.0 L34.6 40.0 L-60.6 -15.0 Z"/><path class="ply-dark" d="M34.6 90.0 L95.3 55.0 L95.3 5.0 L34.6 40.0 Z"/><path class="hole" d="M70.1 69.5 L70.1 62.5 L59.8 68.5 L59.8 75.5 Z"/><path class="cable" d="M65.0 69.5 C95.0 77.5, 105.0 99.5, 134.9 103.5"/><path class="ply-light" d="M-60.6 -49.0 L34.6 6.0 L95.3 -29.0 L0.0 -84.0 Z"/><path class="opening" d="M-60.6 -15.0 L34.6 40.0 L95.3 5.0 L0.0 -50.0 Z"/><path class="arrow" d="M17.3 -33.0 L17.3 -11.0"/><path class="arrow-head" d="M17.3 -11.0 L14.3 -17.3 L20.4 -17.3 Z"/><circle class="pin-dot" cx="-13.0" cy="37.5" r="1.54"/><path class="lead" d="M-13.0 37.5 L-53.0 83.5"/><text class="lbl" x="-55.8" y="86.0" font-size="7" text-anchor="end">RIPPLE / NO CAMERA NO LENS, facing out</text><circle class="pin-dot" cx="65.0" cy="69.5" r="1.54"/><path class="lead" d="M65.0 69.5 L105.0 29.5"/><text class="lbl" x="107.8" y="31.9" font-size="7" text-anchor="start">only the USB cable comes out</text><circle class="pin-dot" cx="47.3" cy="-44.0" r="1.54"/><path class="lead" d="M47.3 -44.0 L87.3 -69.0"/><text class="lbl" x="90.1" y="-66.5" font-size="7" text-anchor="start">lid lifts off</text><text class="lbl-onply" x="-23.0" y="31.5" font-size="6.3" text-anchor="middle">board inside, loose or taped</text></svg></div><figcaption>Assembled. The lid is shown lifted.</figcaption></figure></div>
+  </div>
+</section>
+  
+<section class="step" id="wiring" aria-labelledby="wiring-h">
+  <header class="step-head">
+    <span class="step-no">6</span>
+    <h2 id="wiring-h">Wire the room board</h2>
+    <label class="done"><input type="checkbox" id="done-wiring" data-step="wiring"> Done</label>
+  </header>
+  <div class="step-body">
+    <div class="instr">
+      <p>Board held with the metal can at the top and the USB sockets at the bottom. The number printed next to each pin on the board is the final word.</p>
+      <ol>
+        <li>Unplug the USB cable before you move any wire.</li>
+        <li>Every sensor module's <code>+</code> goes to <strong>3V3</strong>. Only the servos' red wires and the relay's <code>+</code> go to <strong>5V</strong>.</li>
+        <li>Every lamp LED gets its own 220 ohm resistor in series.</li>
+        <li>Wire one part, test it with the <code>room_test</code> sketch, then the next. Order: room light, lamps, relay, knob, buzzer, servos, then the sensors if wires are left.</li>
+        <li>The full table, by the labels printed on each module, is in <code>ripple/firmware/room_test/WIRING.md</code>.</li>
+      </ol>
+      <div class="legend">
+        <span><i class="sw power"></i>power</span><span><i class="sw out"></i>output</span>
+        <span><i class="sw in"></i>input</span><span><i class="sw ir"></i>beacon board only</span>
+      </div>
+    </div>
+    <div class="figs"><figure class="fig"><div class="scroll"><svg class="dwg pinmap" viewBox="-160 -6 440 400" role="img" aria-label="Room board pin map"><rect class="pcb" x="0.00" y="0.00" width="120.00" height="372.00" rx="6"/><rect class="can" x="28.00" y="6.00" width="64.00" height="40.00" rx="3"/><text class="lbl-onpcb" x="60.0" y="30.0" font-size="8.2" text-anchor="middle">ESP32-S3</text><text class="lbl-onpcb" x="60.0" y="41.0" font-size="6.56" text-anchor="middle">metal can</text><rect class="usb" x="14.00" y="350.00" width="26.00" height="16.00" rx="2"/><rect class="usb" x="80.00" y="350.00" width="26.00" height="16.00" rx="2"/><text class="lbl-onpcb" x="27.0" y="345.0" font-size="6.1499999999999995" text-anchor="middle">UART</text><text class="lbl-onpcb" x="93.0" y="345.0" font-size="6.1499999999999995" text-anchor="middle">USB</text><text class="lbl" x="60.0" y="386.0" font-size="6.56" text-anchor="middle">cable goes in the UART socket</text><circle class="pin power" cx="10" cy="46.0" r="3.6"/><text class="pinno" x="17.0" y="48.7" font-size="6.723999999999999" text-anchor="start">3V3</text><path class="lead-power" d="M6 46.0 L-10 46.0"/><text class="use-power" x="-13.0" y="48.7" font-size="8.2" text-anchor="end">+ of every sensor module</text><circle class="pin power" cx="10" cy="59.2" r="3.6"/><text class="pinno" x="17.0" y="61.9" font-size="6.723999999999999" text-anchor="start">3V3</text><path class="lead-power" d="M6 59.2 L-10 59.2"/><text class="use-power" x="-13.0" y="61.9" font-size="8.2" text-anchor="end">+ of every sensor module</text><circle class="pin free" cx="10" cy="72.4" r="3.6"/><text class="pinno" x="17.0" y="75.1" font-size="6.723999999999999" text-anchor="start">RST</text><circle class="pin out" cx="10" cy="85.6" r="3.6"/><text class="pinno" x="17.0" y="88.3" font-size="6.723999999999999" text-anchor="start">4</text><path class="lead-out" d="M6 85.6 L-10 85.6"/><text class="use-out" x="-13.0" y="88.3" font-size="8.2" text-anchor="end">room light R</text><circle class="pin out" cx="10" cy="98.8" r="3.6"/><text class="pinno" x="17.0" y="101.5" font-size="6.723999999999999" text-anchor="start">5</text><path class="lead-out" d="M6 98.8 L-10 98.8"/><text class="use-out" x="-13.0" y="101.5" font-size="8.2" text-anchor="end">room light G</text><circle class="pin out" cx="10" cy="112.0" r="3.6"/><text class="pinno" x="17.0" y="114.7" font-size="6.723999999999999" text-anchor="start">6</text><path class="lead-out" d="M6 112.0 L-10 112.0"/><text class="use-out" x="-13.0" y="114.7" font-size="8.2" text-anchor="end">room light B</text><circle class="pin in" cx="10" cy="125.2" r="3.6"/><text class="pinno" x="17.0" y="127.9" font-size="6.723999999999999" text-anchor="start">7</text><path class="lead-in" d="M6 125.2 L-10 125.2"/><text class="use-in" x="-13.0" y="127.9" font-size="8.2" text-anchor="end">SOUND sensor D0</text><circle class="pin in" cx="10" cy="138.4" r="3.6"/><text class="pinno" x="17.0" y="141.1" font-size="6.723999999999999" text-anchor="start">15</text><path class="lead-in" d="M6 138.4 L-10 138.4"/><text class="use-in" x="-13.0" y="141.1" font-size="8.2" text-anchor="end">SHAKE sensor S</text><circle class="pin in" cx="10" cy="151.6" r="3.6"/><text class="pinno" x="17.0" y="154.3" font-size="6.723999999999999" text-anchor="start">16</text><path class="lead-in" d="M6 151.6 L-10 151.6"/><text class="use-in" x="-13.0" y="154.3" font-size="8.2" text-anchor="end">NEAR sensor OUT</text><circle class="pin out" cx="10" cy="164.8" r="3.6"/><text class="pinno" x="17.0" y="167.5" font-size="6.723999999999999" text-anchor="start">17</text><path class="lead-out" d="M6 164.8 L-10 164.8"/><text class="use-out" x="-13.0" y="167.5" font-size="8.2" text-anchor="end">MOTION lamp</text><circle class="pin out" cx="10" cy="178.0" r="3.6"/><text class="pinno" x="17.0" y="180.7" font-size="6.723999999999999" text-anchor="start">18</text><path class="lead-out" d="M6 178.0 L-10 178.0"/><text class="use-out" x="-13.0" y="180.7" font-size="8.2" text-anchor="end">RIPPLE lamp</text><circle class="pin in" cx="10" cy="191.2" r="3.6"/><text class="pinno" x="17.0" y="193.9" font-size="6.723999999999999" text-anchor="start">8</text><path class="lead-in" d="M6 191.2 L-10 191.2"/><text class="use-in" x="-13.0" y="193.9" font-size="8.2" text-anchor="end">knob CLK</text><circle class="pin free" cx="10" cy="204.4" r="3.6"/><text class="pinno" x="17.0" y="207.1" font-size="6.723999999999999" text-anchor="start">3</text><circle class="pin free" cx="10" cy="217.6" r="3.6"/><text class="pinno" x="17.0" y="220.3" font-size="6.723999999999999" text-anchor="start">46</text><circle class="pin in" cx="10" cy="230.8" r="3.6"/><text class="pinno" x="17.0" y="233.5" font-size="6.723999999999999" text-anchor="start">9</text><path class="lead-in" d="M6 230.8 L-10 230.8"/><text class="use-in" x="-13.0" y="233.5" font-size="8.2" text-anchor="end">knob DT</text><circle class="pin in" cx="10" cy="244.0" r="3.6"/><text class="pinno" x="17.0" y="246.7" font-size="6.723999999999999" text-anchor="start">10</text><path class="lead-in" d="M6 244.0 L-10 244.0"/><text class="use-in" x="-13.0" y="246.7" font-size="8.2" text-anchor="end">knob SW</text><circle class="pin out" cx="10" cy="257.2" r="3.6"/><text class="pinno" x="17.0" y="259.9" font-size="6.723999999999999" text-anchor="start">11</text><path class="lead-out" d="M6 257.2 L-10 257.2"/><text class="use-out" x="-13.0" y="259.9" font-size="8.2" text-anchor="end">louvre servo</text><circle class="pin out" cx="10" cy="270.4" r="3.6"/><text class="pinno" x="17.0" y="273.1" font-size="6.723999999999999" text-anchor="start">12</text><path class="lead-out" d="M6 270.4 L-10 270.4"/><text class="use-out" x="-13.0" y="273.1" font-size="8.2" text-anchor="end">gauge servo</text><circle class="pin out" cx="10" cy="283.6" r="3.6"/><text class="pinno" x="17.0" y="286.3" font-size="6.723999999999999" text-anchor="start">13</text><path class="lead-out" d="M6 283.6 L-10 283.6"/><text class="use-out" x="-13.0" y="286.3" font-size="8.2" text-anchor="end">SOUND lamp</text><circle class="pin out" cx="10" cy="296.8" r="3.6"/><text class="pinno" x="17.0" y="299.5" font-size="6.723999999999999" text-anchor="start">14</text><path class="lead-out" d="M6 296.8 L-10 296.8"/><text class="use-out" x="-13.0" y="299.5" font-size="8.2" text-anchor="end">buzzer</text><circle class="pin power" cx="10" cy="310.0" r="3.6"/><text class="pinno" x="17.0" y="312.7" font-size="6.723999999999999" text-anchor="start">5V</text><path class="lead-power" d="M6 310.0 L-10 310.0"/><text class="use-power" x="-13.0" y="312.7" font-size="8.2" text-anchor="end">servo red wires, relay +</text><circle class="pin power" cx="10" cy="323.2" r="3.6"/><text class="pinno" x="17.0" y="325.9" font-size="6.723999999999999" text-anchor="start">G</text><path class="lead-power" d="M6 323.2 L-10 323.2"/><text class="use-power" x="-13.0" y="325.9" font-size="8.2" text-anchor="end">all grounds</text><circle class="pin power" cx="110" cy="46.0" r="3.6"/><text class="pinno" x="103.0" y="48.7" font-size="6.723999999999999" text-anchor="end">G</text><path class="lead-power" d="M114 46.0 L130 46.0"/><text class="use-power" x="133.0" y="48.7" font-size="8.2" text-anchor="start">all grounds</text><circle class="pin free" cx="110" cy="59.2" r="3.6"/><text class="pinno" x="103.0" y="61.9" font-size="6.723999999999999" text-anchor="end">TX</text><circle class="pin free" cx="110" cy="72.4" r="3.6"/><text class="pinno" x="103.0" y="75.1" font-size="6.723999999999999" text-anchor="end">RX</text><circle class="pin in" cx="110" cy="85.6" r="3.6"/><text class="pinno" x="103.0" y="88.3" font-size="6.723999999999999" text-anchor="end">1</text><path class="lead-in" d="M114 85.6 L130 85.6"/><text class="use-in" x="133.0" y="88.3" font-size="8.2" text-anchor="start">temp/humidity S</text><circle class="pin in" cx="110" cy="98.8" r="3.6"/><text class="pinno" x="103.0" y="101.5" font-size="6.723999999999999" text-anchor="end">2</text><path class="lead-in" d="M114 98.8 L130 98.8"/><text class="use-in" x="133.0" y="101.5" font-size="8.2" text-anchor="start">light sensor S</text><circle class="pin ir" cx="110" cy="112.0" r="3.6"/><text class="pinno" x="103.0" y="114.7" font-size="6.723999999999999" text-anchor="end">42</text><path class="lead-ir" d="M114 112.0 L130 112.0"/><text class="use-ir" x="133.0" y="114.7" font-size="8.2" text-anchor="start">IR receiver (beacon board)</text><circle class="pin out" cx="110" cy="125.2" r="3.6"/><text class="pinno" x="103.0" y="127.9" font-size="6.723999999999999" text-anchor="end">41</text><path class="lead-out" d="M114 125.2 L130 125.2"/><text class="use-out" x="133.0" y="127.9" font-size="8.2" text-anchor="start">NEAR lamp</text><circle class="pin out" cx="110" cy="138.4" r="3.6"/><text class="pinno" x="103.0" y="141.1" font-size="6.723999999999999" text-anchor="end">40</text><path class="lead-out" d="M114 138.4 L130 138.4"/><text class="use-out" x="133.0" y="141.1" font-size="8.2" text-anchor="start">SHAKE lamp</text><circle class="pin free" cx="110" cy="151.6" r="3.6"/><text class="pinno" x="103.0" y="154.3" font-size="6.723999999999999" text-anchor="end">39</text><circle class="pin free" cx="110" cy="164.8" r="3.6"/><text class="pinno" x="103.0" y="167.5" font-size="6.723999999999999" text-anchor="end">38</text><circle class="pin free" cx="110" cy="178.0" r="3.6"/><text class="pinno" x="103.0" y="180.7" font-size="6.723999999999999" text-anchor="end">37</text><circle class="pin free" cx="110" cy="191.2" r="3.6"/><text class="pinno" x="103.0" y="193.9" font-size="6.723999999999999" text-anchor="end">36</text><circle class="pin free" cx="110" cy="204.4" r="3.6"/><text class="pinno" x="103.0" y="207.1" font-size="6.723999999999999" text-anchor="end">35</text><circle class="pin free" cx="110" cy="217.6" r="3.6"/><text class="pinno" x="103.0" y="220.3" font-size="6.723999999999999" text-anchor="end">0</text><circle class="pin free" cx="110" cy="230.8" r="3.6"/><text class="pinno" x="103.0" y="233.5" font-size="6.723999999999999" text-anchor="end">45</text><circle class="pin free" cx="110" cy="244.0" r="3.6"/><text class="pinno" x="103.0" y="246.7" font-size="6.723999999999999" text-anchor="end">48</text><circle class="pin ir" cx="110" cy="257.2" r="3.6"/><text class="pinno" x="103.0" y="259.9" font-size="6.723999999999999" text-anchor="end">47</text><path class="lead-ir" d="M114 257.2 L130 257.2"/><text class="use-ir" x="133.0" y="259.9" font-size="8.2" text-anchor="start">IR LED (beacon board)</text><circle class="pin out" cx="110" cy="270.4" r="3.6"/><text class="pinno" x="103.0" y="273.1" font-size="6.723999999999999" text-anchor="end">21</text><path class="lead-out" d="M114 270.4 L130 270.4"/><text class="use-out" x="133.0" y="273.1" font-size="8.2" text-anchor="start">relay S</text><circle class="pin free" cx="110" cy="283.6" r="3.6"/><text class="pinno" x="103.0" y="286.3" font-size="6.723999999999999" text-anchor="end">20</text><circle class="pin free" cx="110" cy="296.8" r="3.6"/><text class="pinno" x="103.0" y="299.5" font-size="6.723999999999999" text-anchor="end">19</text><circle class="pin power" cx="110" cy="310.0" r="3.6"/><text class="pinno" x="103.0" y="312.7" font-size="6.723999999999999" text-anchor="end">G</text><path class="lead-power" d="M114 310.0 L130 310.0"/><text class="use-power" x="133.0" y="312.7" font-size="8.2" text-anchor="start">all grounds</text><circle class="pin power" cx="110" cy="323.2" r="3.6"/><text class="pinno" x="103.0" y="325.9" font-size="6.723999999999999" text-anchor="end">G</text><path class="lead-power" d="M114 323.2 L130 323.2"/><text class="use-power" x="133.0" y="325.9" font-size="8.2" text-anchor="start">all grounds</text></svg></div>
+      <figcaption>Room board pins. Pins 42 and 47 carry the infrared parts on the beacon board, not this one.</figcaption></figure></div>
+  </div>
+</section>
+
+  <section class="final" aria-labelledby="final-h">
+    <h2 id="final-h">Before the judges arrive</h2>
+    <ol>
+      <li>Stands on their tape marks, 1.2 to 1.5 m apart, boards at the same height.</li>
+      <li>Everyone off the line between them. Press <kbd>C</kbd> on the laptop, or hold the knob for two seconds: the board learns the empty room in 10 seconds.</li>
+      <li>Turn the knob so the motion sensor gives up after about 10 seconds.</li>
+      <li>Point the beacon's infrared LED at the fan or TV, under a metre away.</li>
+      <li>Laptop open on the dashboard. Close the lid during the pitch to show the boards decide on their own.</li>
+    </ol>
+  </section>
+  <footer class="foot">Files: <code>ripple/cad/wood5_acrylic3/</code> · wiring: <code>ripple/firmware/room_test/WIRING.md</code> · steps: <code>ripple/BUILD.md</code></footer>
+</div>
+<script>
+(function () {
+  var KEY = "ripple-build-book-done";
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { saved = {}; }
+  document.querySelectorAll("input[data-step]").forEach(function (box) {
+    var id = box.getAttribute("data-step");
+    box.checked = !!saved[id];
+    box.closest(".step").classList.toggle("is-done", box.checked);
+    box.addEventListener("change", function () {
+      saved[id] = box.checked;
+      box.closest(".step").classList.toggle("is-done", box.checked);
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) {}
+    });
+  });
+})();
+</script>
+</body></html>
