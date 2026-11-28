@@ -25,7 +25,7 @@
 #define HAVE_ROOM_IO 0
 #endif
 
-static const char *FW_VERSION = "ripple-0.5";
+static const char *FW_VERSION = "ripple-0.6";
 static const uint8_t LED_PIN = 38;                 // on-board RGB LED (v1.1 board)
 static const uint32_t SERIAL_BAUD = 921600;
 static const uint16_t TX_HZ_BEACON = 100;
@@ -70,6 +70,7 @@ static uint8_t gBreathBpm = 0;            // told to us by the laptop, passed on
 // ---- room node inputs ----
 static uint8_t gKnobIndex = 1;            // index into PIR_TIMEOUTS_S
 static uint8_t gCalRequest = 0;
+static bool gRoomFollowsPir = false;      // room obeys the motion-only sensor instead of Ripple
 static uint8_t gSeenCalRequest = 0;
 static bool gSeenRoom = false;
 static uint16_t gSeenKnobS = 0;
@@ -253,7 +254,7 @@ static void printDet() {
   if (room && (rp.flags & radio::FLAG_ENV_VALID)) {
     Serial.printf(",\"tc\":%.1f,\"hu\":%u,\"li\":%u", rp.tempC10 / 10.0f, rp.humidity, rp.light);
   }
-  if (room) Serial.printf(",\"rv\":%u", rp.rivals);
+  if (room) Serial.printf(",\"rv\":%u,\"fol\":%d", rp.rivals, (rp.flags & radio::FLAG_FOLLOW_PIR) ? 1 : 0);
   Serial.println("}");
 }
 
@@ -446,12 +447,21 @@ static void roomLoop() {
     room::chirpCalibration();
     Serial.println("{\"ev\":\"button\",\"action\":\"teach\"}");
   }
+  if (in.buttonPressed) {
+    // A short press hands the room (relay, lights, louvre) to the motion-only
+    // sensor, or back to Ripple, so a still visitor can feel the difference.
+    gRoomFollowsPir = !gRoomFollowsPir;
+    room::chirpCalibration();
+    Serial.printf("{\"ev\":\"button\",\"action\":\"follow\",\"who\":\"%s\"}\n",
+                  gRoomFollowsPir ? "motion" : "ripple");
+  }
   radio::Packet sp;
   uint32_t age = 0;
   const bool heard = radio::latestFrom(radio::ROLE_SENSOR, sp, age) && age < PEER_PACKET_FRESH_MS;
+  const uint8_t roomFlag = gRoomFollowsPir ? radio::FLAG_PIR_ON : radio::FLAG_ROOM_ON;
   room::Command cmd = {};
   cmd.presence = heard ? (room::Presence)(sp.state & 3) : room::Presence::Unknown;
-  cmd.roomOn = heard ? (sp.flags & radio::FLAG_ROOM_ON) : true;
+  cmd.roomOn = heard ? (sp.flags & roomFlag) : true;
   cmd.pirOn = heard ? (sp.flags & radio::FLAG_PIR_ON) : false;
   cmd.pirWrong = heard && (sp.flags & radio::FLAG_PIR_WRONG);
   cmd.ripple = heard ? sp.ripple / 255.0f : 0.0f;
@@ -472,7 +482,8 @@ static void roomLoop() {
   out.rivals = rivals::occupiedBits() | (triggered << 4);
   out.knobTimeoutS = PIR_TIMEOUTS_S[gKnobIndex];
   out.calRequest = gCalRequest;
-  out.flags = in.envValid ? radio::FLAG_ENV_VALID : 0;
+  out.flags = (in.envValid ? radio::FLAG_ENV_VALID : 0)
+            | (gRoomFollowsPir ? radio::FLAG_FOLLOW_PIR : 0);
   out.tempC10 = (int16_t)(in.tempC * 10.0f);
   out.humidity = (uint8_t)in.humidity;
   out.light = in.light;

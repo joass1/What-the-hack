@@ -19,6 +19,7 @@ constexpr uint8_t FLAG_PIR_WRONG = 1 << 2;
 constexpr uint8_t FLAG_CALIBRATING = 1 << 3;
 constexpr uint8_t FLAG_CALIBRATED = 1 << 4;
 constexpr uint8_t FLAG_ENV_VALID = 1 << 5;
+constexpr uint8_t FLAG_FOLLOW_PIR = 1 << 6;   // room node: the room obeys the motion-only sensor
 
 // What every node broadcasts. Sensor nodes fill the verdict fields; the room
 // node fills the knob, button and environment fields.

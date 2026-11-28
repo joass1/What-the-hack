@@ -192,6 +192,9 @@ class Engine:
         connected = self._last_line_at is not None and self._now - self._last_line_at <= LINK_STALE_S
         verdict = self._chip_verdict(chip) if chip is not None else self._own_verdict(reading)
         breath = reading.breath if reading is not None else NO_BREATH
+        if chip is not None and "fol" in chip.data:      # a knob press can hand the room over
+            follows = "motion" if int(chip.data["fol"]) else "ripple"
+            verdict = {**verdict, "room": {**verdict["room"], "follows": follows}}
         link_id = reading.link_id if reading is not None else None
         return {
             "t": time.time(),

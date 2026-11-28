@@ -78,7 +78,7 @@ def test_chip_verdict_overrides_the_laptop_and_goes_stale():
     _feed(engine, [sim.Scene(detector.EMPTY, 12)])
     det = {"ev": "det", "st": 1, "m": 0.2, "p": 2.5, "room": 1, "pir": 0, "pr": 0, "pw": 1,
            "tmo": 30, "cal": 2, "cp": 1.0, "es": 360, "os": 720, "fo": 3, "pws": 36,
-           "tc": 23.5, "hu": 61, "li": 1800, "rv": 0b0010_0101}
+           "tc": 23.5, "hu": 61, "li": 1800, "rv": 0b0010_0101, "fol": 1}
     engine.on_line(12.05, json.dumps(det))
 
     snap = engine.tick(12.1)
@@ -89,6 +89,7 @@ def test_chip_verdict_overrides_the_laptop_and_goes_stale():
     assert snap["ledger"]["saved_wh"] == pytest.approx(1500 * 360 / 3600)
     assert snap["env"] == {"temp_c": 23.5, "humidity": 61, "light": 1800}
     assert snap["calib"]["state"] == "done"
+    assert snap["room"]["follows"] == "motion"
     assert snap["rivals"] == [{"name": "sound", "on": True, "hit": False},
                               {"name": "shake", "on": False, "hit": True},
                               {"name": "near", "on": True, "hit": False}]
