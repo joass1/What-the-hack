@@ -15,6 +15,7 @@
 #include <Preferences.h>
 
 #include "detect.h"
+#include "logbook.h"
 #include "radio.h"
 #if __has_include("room_io.h")
 #include "rivals.h"
@@ -24,7 +25,7 @@
 #define HAVE_ROOM_IO 0
 #endif
 
-static const char *FW_VERSION = "ripple-0.4";
+static const char *FW_VERSION = "ripple-0.5";
 static const uint8_t LED_PIN = 38;                 // on-board RGB LED (v1.1 board)
 static const uint32_t SERIAL_BAUD = 921600;
 static const uint16_t TX_HZ_BEACON = 100;
@@ -45,6 +46,7 @@ enum LinkKind : uint8_t { LINK_NONE = 0, LINK_PEER = 1, LINK_AMBIENT = 2 };
 // ---- settings (kept across power-off with "save") ----
 static radio::Settings gRadio;
 static bool gRaw = true;
+static bool gLogOn = false;               // keep the minute-by-minute diary in flash
 static bool gTxRateAuto = true;
 static detect::Config gConfig;
 
@@ -116,6 +118,7 @@ static void saveSettings() {
   prefs.putBool("rauto", gTxRateAuto);
   prefs.putUShort("rate", gRadio.txRateHz);
   prefs.putBool("raw", gRaw);
+  prefs.putBool("log", gLogOn);
   prefs.putBool("amb", gRadio.ambient);
   prefs.putUChar("amb4", gRadio.ambientMac4);
   prefs.putUChar("amb5", gRadio.ambientMac5);
@@ -134,6 +137,7 @@ static void loadSettings() {
   gTxRateAuto = prefs.getBool("rauto", true);
   gRadio.txRateHz = prefs.getUShort("rate", gRadio.txRateHz);
   gRaw = prefs.getBool("raw", gRaw);
+  gLogOn = prefs.getBool("log", false);
   gRadio.ambient = prefs.getBool("amb", false);
   gRadio.ambientMac4 = prefs.getUChar("amb4", 0);
   gRadio.ambientMac5 = prefs.getUChar("amb5", 0);
@@ -539,17 +543,44 @@ static bool ambientCommand(const char *line) {
   return true;
 }
 
+// The diary: "log on", "log off", "log dump", "log clear", or "log" for its size.
+static bool logCommand(const char *line) {
+  if (strcmp(line, "log on") == 0) { gLogOn = true; logbook::setOn(true); }
+  else if (strcmp(line, "log off") == 0) { gLogOn = false; logbook::setOn(false); }
+  else if (strcmp(line, "log clear") == 0) return logbook::clear();
+  else if (strcmp(line, "log dump") == 0) {
+    logbook::dump(Serial);
+    Serial.println("L,end");
+  } else if (strcmp(line, "log") != 0) return false;
+  Serial.printf("{\"ev\":\"log\",\"on\":%d,\"minutes\":%lu}\n", logbook::isOn(), (unsigned long)logbook::records());
+  return true;
+}
+
+// Once a second, add the current verdict and room readings to the diary.
+static void logTick(uint32_t now) {
+  static uint32_t last = 0;
+  if (!gLogOn || now - last < 1000) return;
+  last = now;
+  radio::Packet rp;
+  uint32_t age = 0;
+  const bool env = radio::latestFrom(radio::ROLE_ROOM, rp, age) && age < PEER_PACKET_FRESH_MS
+                   && (rp.flags & radio::FLAG_ENV_VALID);
+  logbook::tick(gState.label, gState.roomOn, env, env ? rp.tempC10 / 10.0f : 0.0f,
+                env ? rp.humidity : 0, env ? rp.light : 0);
+}
+
 static void handleCommand(char *line) {
   bool ok = true;
   if (strcmp(line, "id") == 0) { printId(); return; }
   if (strcmp(line, "help") == 0) {
     Serial.println("# id | role <beacon|sensor|room> | group <n> | ch <1-13> | rate <0-200> | raw <0|1>");
     Serial.println("# sniff <0|1> | amb <mac hex4|off> | cal | pir <s> | ledger 0 | bpm <n>");
-    Serial.println("# set <mf|sf|rel|ms> <value> | clearbase | save | reboot");
+    Serial.println("# set <mf|sf|rel|ms> <value> | clearbase | log [on|off|dump|clear] | save | reboot");
     return;
   }
   if (strcmp(line, "save") == 0) saveSettings();
   else if (strcmp(line, "reboot") == 0) ESP.restart();
+  else if (strncmp(line, "log", 3) == 0) ok = logCommand(line);
   else if (strcmp(line, "cal") == 0) startCalibration();
   else if (strcmp(line, "clearbase") == 0) { gBaseline = detect::Baseline(); gCal = CAL_NEEDED; gLink.reset(); }
   else if (strncmp(line, "role ", 5) == 0) ok = setRoleByName(line + 5);
@@ -586,6 +617,7 @@ void setup() {
     rivals::begin();
   }
 #endif
+  if (gLogOn) logbook::setOn(true);
   const bool ok = radio::begin(gRadio);
   Serial.printf("{\"ev\":\"radio\",\"ok\":%d}\n", ok);
   printId();
@@ -604,6 +636,7 @@ void loop() {
       gState = detect::step(gState, false, 0, 0, 0.001f, gConfig);
     }
     sensorHearRoom();
+    logTick(now);
     static uint32_t lastDet = 0;
     if (now - lastDet >= DET_PERIOD_MS) {
       lastDet = now;

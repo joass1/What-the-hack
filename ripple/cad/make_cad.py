@@ -9,14 +9,11 @@ import argparse
 import math
 import os
 
-import matplotlib
+from dxf_io import dxf_text, preview, read_dxf, verify
+from finger_box import box_panels, check_joints
+from geom import (CUT, ENG, arc, arc_pts, bbox, check_art_clear, check_holes, circle, label, move, poly,
+                  rect, rounded_rect, sample)
 
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt  # noqa: E402
-
-CUT, ENG = "CUT", "ENGRAVE"
-COLORS = {CUT: 1, ENG: 5}
-PLOT_COLOR = {CUT: "red", ENG: "blue"}
 GAP = 3.0
 MAX_SHEET = (420.0, 420.0)
 MAST_W, MAST_H, MAST_R = 70.0, 400.0, 8.0
@@ -31,104 +28,8 @@ HOLE_D, HOLE_IN = 3.0, 8.0
 CHAN_W, CHAN_H, NOTCH_W = 184.0, 22.0, 10.0
 TOP_SLOT_W, ACRYL_Y, PANEL_Y = 180.4, 72.0, 20.0
 PANEL_W, PANEL_H = 180.0, 85.0
-
-_BOWL = [(6, 12), (8, 10), (8, 8), (6, 6), (0, 6)]
-_ROUND = [(8, 10), (6, 12), (2, 12), (0, 10), (0, 2), (2, 0), (6, 0), (8, 2)]
-# Single-stroke letters, 8 wide x 12 tall.
-LETTERS = {
-    "R": [[(0, 0), (0, 12)] + _BOWL, [(4, 6), (8, 0)]],
-    "I": [[(4, 0), (4, 12)], [(1, 0), (7, 0)], [(1, 12), (7, 12)]],
-    "P": [[(0, 0), (0, 12)] + _BOWL],
-    "L": [[(0, 12), (0, 0), (8, 0)]],
-    "E": [[(8, 12), (0, 12), (0, 0), (8, 0)], [(0, 6), (6, 6)]],
-    "C": [_ROUND],
-    "G": [_ROUND + [(8, 6), (4, 6)]],
-    "O": [_ROUND + [(8, 10)]],
-    "A": [[(0, 0), (0, 8), (4, 12), (8, 8), (8, 0)], [(0, 6), (8, 6)]],
-    "M": [[(0, 0), (0, 12), (4, 6), (8, 12), (8, 0)]],
-    "V": [[(0, 12), (4, 0), (8, 12)]],
-    "N": [[(0, 0), (0, 12), (8, 0), (8, 12)]],
-}
-
-
-# ---------- geometry helpers ----------
-def poly(layer, pts, closed=False):
-    pts = [(float(x), float(y)) for x, y in pts]
-    if closed and pts[0] != pts[-1]:
-        pts.append(pts[0])
-    return ("P", layer, tuple(pts))
-
-
-def rect(layer, x0, y0, x1, y1):
-    return poly(layer, [(x0, y0), (x1, y0), (x1, y1), (x0, y1)], closed=True)
-
-
-def circle(layer, cx, cy, r):
-    return ("C", layer, float(cx), float(cy), float(r))
-
-
-def arc(layer, cx, cy, r, a0, a1):
-    return ("A", layer, float(cx), float(cy), float(r), float(a0), float(a1))
-
-
-def arc_pts(cx, cy, r, a0, a1, n=8):
-    return [(cx + r * math.cos(math.radians(a0 + (a1 - a0) * i / n)),
-             cy + r * math.sin(math.radians(a0 + (a1 - a0) * i / n)))
-            for i in range(n + 1)]
-
-
-def rounded_rect(layer, x0, y0, x1, y1, r):
-    pts = (arc_pts(x1 - r, y0 + r, r, -90, 0, 4) + arc_pts(x1 - r, y1 - r, r, 0, 90, 4)
-           + arc_pts(x0 + r, y1 - r, r, 90, 180, 4) + arc_pts(x0 + r, y0 + r, r, 180, 270, 4))
-    return poly(layer, pts, closed=True)
-
-
-def move(ents, dx, dy):
-    out = []
-    for e in ents:
-        if e[0] == "P":
-            out.append((e[0], e[1], tuple((x + dx, y + dy) for x, y in e[2])))
-        else:
-            out.append((e[0], e[1], e[2] + dx, e[3] + dy) + e[4:])
-    return out
-
-
-def sample(e):
-    """Points along an entity, for bounding boxes and previews."""
-    if e[0] == "P":
-        return list(e[2])
-    if e[0] == "C":
-        return arc_pts(e[2], e[3], e[4], 0, 360, 64)
-    a1 = e[6] + 360 if e[6] < e[5] else e[6]
-    return arc_pts(e[2], e[3], e[4], e[5], a1, 48)
-
-
-def bbox(ents):
-    pts = [p for e in ents for p in sample(e)]
-    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
-    return min(xs), min(ys), max(xs), max(ys)
-
-
-def label(word, cx, y0, s):
-    """Engraved text, letter height 12*s, centred on cx."""
-    x0 = cx - ((len(word) - 1) * 12 + 8) * s / 2
-    return [poly(ENG, [(x0 + (i * 12 + x) * s, y0 + y * s) for x, y in stroke])
-            for i, ch in enumerate(word) for stroke in LETTERS[ch]]
-
-
-def seg_dist(p, a, b):
-    dx, dy = b[0] - a[0], b[1] - a[1]
-    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / ((dx * dx + dy * dy) or 1.0)))
-    return math.hypot(p[0] - a[0] - t * dx, p[1] - a[1] - t * dy)
-
-
-def check_holes(ents, margin):
-    """Every cut hole keeps `margin` mm of material to every polyline."""
-    for h in (e for e in ents if e[0] == "C" and e[1] == CUT):
-        for e in (e for e in ents if e[0] == "P"):
-            for a, b in zip(e[2], e[2][1:]):
-                assert seg_dist(h[2:4], a, b) - h[4] >= margin - 1e-6, f"hole {h[2:4]} too close"
-    return ents
+LED_NAMES = ("MOTION", "SOUND", "SHAKE", "NEAR", "RIPPLE")
+BOX_INSIDE, USB_NOTCH, MAX_BOX = (100.0, 60.0, 40.0), (12.0, 7.0), 300.0
 
 
 def servo_cutout(cx, cy):
@@ -261,17 +162,19 @@ def top_plate(ply, kerf, acrylic):
 
 def instrument_panel(ply):
     sx, sy, gx, gy, gr = 55.0, 38.0, 60.4, 38.0, 34.0
-    cuts = servo_cutout(sx, sy) + [circle(CUT, 135, 34, 3.6), circle(CUT, 115, 66, 2.55),
-                                   circle(CUT, 155, 66, 2.55)]
+    led_x = [100 + 17 * i for i in range(5)]
+    cuts = servo_cutout(sx, sy) + [circle(CUT, 135, 34, 3.6)] + [circle(CUT, x, 68, 2.55) for x in led_x]
     art = [arc(ENG, gx, gy, gr, 20, 160)]
     for i in range(9):
         a, ln = math.radians(160 - 17.5 * i), (8 if i in (0, 4, 8) else 5)
         art.append(poly(ENG, [(gx + gr * math.cos(a), gy + gr * math.sin(a)),
                               (gx + (gr - ln) * math.cos(a), gy + (gr - ln) * math.sin(a))]))
-    art += (label("PIR", 115, 53, 5 / 12) + label("RIPPLE", 155, 53, 5 / 12)
-            + label("CALM", 21.4, 40, 4 / 12) + label("MOVING", 105.3, 40, 4 / 12))
+    art += label("CALM", 21.4, 40, 4 / 12) + label("MOVING", 105.3, 40, 4 / 12)
+    for i, (word, x) in enumerate(zip(LED_NAMES, led_x)):  # alternate rows so neighbours never touch
+        art += label(word, x, 58.5 if i % 2 == 0 else 53.0, 3.5 / 12)
+    art.append(poly(ENG, [(159.5, 63), (159.5, 73)]))  # divider: RIPPLE stands apart
     body = move(cuts + art, 0, ply)
-    return check_holes(body + [rect(CUT, 0, 0, PANEL_W, PANEL_H + ply)], 1.0)
+    return check_art_clear(check_holes(body + [rect(CUT, 0, 0, PANEL_W, PANEL_H + ply)], 1.0), 3.0)
 
 
 def room_display_base(ply, kerf, acrylic):
@@ -283,93 +186,32 @@ def room_display_base(ply, kerf, acrylic):
     return ents
 
 
-# ---------- DXF writer / reader ----------
-PRELUDE = ("0 SECTION 2 HEADER 9 $ACADVER 1 AC1009 9 $INSUNITS 70 4 0 ENDSEC 0 SECTION 2 TABLES "
-           "0 TABLE 2 LTYPE 70 1 0 LTYPE 2 CONTINUOUS 70 0 3 Solid 72 65 73 0 40 0.0 0 ENDTAB "
-           "0 TABLE 2 LAYER 70 2 0 LAYER 2 CUT 70 0 62 1 6 CONTINUOUS "
-           "0 LAYER 2 ENGRAVE 70 0 62 5 6 CONTINUOUS 0 ENDTAB 0 ENDSEC 0 SECTION 2 ENTITIES").split()
+# ---------- sealed sensor box (plywood) ----------
+def nest(parts, cols):
+    """Row-pack parts left to right, GAP mm between bounding boxes."""
+    out, x, y, row_h = [], 0.0, 0.0, 0.0
+    for i, part in enumerate(parts):
+        if i and i % cols == 0:
+            x, y, row_h = 0.0, y + row_h + GAP, 0.0
+        x0, y0, x1, y1 = bbox(part)
+        out += move(part, x - x0, y - y0)
+        x, row_h = x + x1 - x0 + GAP, max(row_h, y1 - y0)
+    return out
 
 
-def _entity_rows(e):
-    kind, layer = e[0], e[1]
-    rows = [0, {"P": "POLYLINE", "C": "CIRCLE", "A": "ARC"}[kind], 8, layer, 62, COLORS[layer]]
-    if kind == "P":
-        rows += [66, 1, 70, 0]
-        for x, y in e[2]:
-            rows += [0, "VERTEX", 8, layer, 10, f"{x:.4f}", 20, f"{y:.4f}", 30, "0.0"]
-        return rows + [0, "SEQEND", 8, layer]
-    for code, val in zip((10, 20, 30, 40, 50, 51), (e[2], e[3], 0.0) + e[4:]):
-        rows += [code, f"{val:.4f}"]
-    return rows
-
-
-def dxf_text(ents):
-    rows = list(PRELUDE)
-    for e in ents:
-        rows += _entity_rows(e)
-    return "\n".join(str(r) for r in rows + [0, "ENDSEC", 0, "EOF"]) + "\n"
-
-
-def read_dxf(path):
-    """Tiny independent parser for the entities we write."""
-    with open(path, encoding="ascii") as f:
-        lines = [ln.strip() for ln in f]
-    recs = []
-    for code, val in zip(lines[0::2], lines[1::2]):
-        if code == "0":
-            recs.append((val, {}))
-        elif recs:
-            recs[-1][1].setdefault(code, []).append(val)
-    start = next(i for i, (n, d) in enumerate(recs)
-                 if n == "SECTION" and d.get("2") == ["ENTITIES"]) + 1
-    ents, pts, layer = [], None, None
-    for name, d in recs[start:]:
-        if name == "ENDSEC":
-            break
-        num = lambda c: float(d[c][0])  # noqa: E731
-        if name == "POLYLINE":
-            pts, layer = [], d["8"][0]
-        elif name == "VERTEX":
-            pts.append((num("10"), num("20")))
-        elif name == "SEQEND":
-            ents.append(("P", layer, tuple(pts)))
-        elif name in ("CIRCLE", "ARC"):
-            vals = [num(c) for c in ("10", "20", "40") + (("50", "51") if name == "ARC" else ())]
-            ents.append((name[0], d["8"][0]) + tuple(vals))
-        else:
-            raise ValueError(f"unexpected entity {name}")
+def sensor_box(ply, kerf):
+    panels = box_panels(ply, kerf, BOX_INSIDE, {"left": USB_NOTCH})
+    pairs = check_joints(panels, ply)
+    print(f"sensor_box: {len(pairs)} joined edge pairs checked complementary")
+    lo = BOX_INSIDE[0] + 2 * ply
+    text = label("RIPPLE", lo / 2, 26, 9 / 12) + label("NO CAMERA  NO LENS", lo / 2, 14, 4 / 12)
+    parts = []
+    for name in ("bottom", "top", "left", "front", "back", "right"):
+        parts.append([poly(CUT, panels[name]["cut"], closed=True)] + (text if name == "front" else []))
+    ents = nest(parts, 3)
+    bb = bbox(ents)
+    assert bb[2] - bb[0] <= MAX_BOX and bb[3] - bb[1] <= MAX_BOX, "box sheet too big"
     return ents
-
-
-def verify(ents, parsed):
-    """Round-trip and sanity checks; returns (closed polyline count, entity count)."""
-    assert len(parsed) == len(ents), "entity count changed after round trip"
-    assert {e[1] for e in parsed} <= set(COLORS), "unexpected layer"
-    for a, b in zip(bbox(ents), bbox(parsed)):
-        assert abs(a - b) < 1e-3, "bbox changed after round trip"
-    assert min(bbox(parsed)[:2]) >= 0, "negative coordinate"
-    seen = set()
-    for e in (e for e in parsed if e[0] == "P"):
-        for a, b in zip(e[2], e[2][1:]):
-            key = tuple(sorted([(round(a[0], 3), round(a[1], 3)), (round(b[0], 3), round(b[1], 3))]))
-            assert key not in seen, f"duplicate segment {key}"
-            seen.add(key)
-    return sum(1 for e in parsed if e[0] == "P" and e[2][0] == e[2][-1]), len(parsed)
-
-
-def preview(ents, path, title):
-    x0, y0, x1, y1 = bbox(ents)
-    w, h = x1 - x0, y1 - y0
-    scale = 9.0 / max(w, h)
-    fig, ax = plt.subplots(figsize=(w * scale + 1.5, h * scale + 1.5))
-    for e in ents:
-        xs, ys = zip(*sample(e))
-        ax.plot(xs, ys, color=PLOT_COLOR[e[1]], linewidth=0.9)
-    ax.set_aspect("equal")
-    ax.set_title(f"{title} - {w:.1f} x {h:.1f} mm  (red=CUT, blue=ENGRAVE)")
-    ax.grid(True, linewidth=0.2)
-    fig.savefig(path, dpi=110, bbox_inches="tight")
-    plt.close(fig)
 
 
 def main():
@@ -381,7 +223,8 @@ def main():
     a = ap.parse_args()
     os.makedirs(a.out, exist_ok=True)
     files = {"node_stand": node_stand(a.ply, a.kerf), "room_display_acrylic": room_display_acrylic(a.ply),
-             "room_display_base": room_display_base(a.ply, a.kerf, a.acrylic)}
+             "room_display_base": room_display_base(a.ply, a.kerf, a.acrylic),
+             "sensor_box": sensor_box(a.ply, a.kerf)}
     for name, ents in files.items():
         path = os.path.join(a.out, name + ".dxf")
         with open(path, "w", encoding="ascii", newline="\n") as f:

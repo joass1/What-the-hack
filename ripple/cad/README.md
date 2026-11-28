@@ -1,4 +1,4 @@
-# RIPPLE laser-cut parts (v2)
+# RIPPLE laser-cut parts (v3)
 
 Laser: AEON Nova 10 (bed 980 x 680 mm). Units are millimetres.
 In every file: **red lines (layer CUT) = cut through**, **blue lines (layer ENGRAVE) = engrave only**.
@@ -11,13 +11,14 @@ Open the `.png` next to each `.dxf` to see what it looks like before cutting.
 | `node_stand.dxf` | plywood | 379 x 400 mm | 2 masts (T-shaped) + 4 feet = 2 stands |
 | `room_display_acrylic.dxf` | clear acrylic | 229 x 133 mm | the room sign (with a servo cut-out) + 3 needles + 3 louvre flaps |
 | `room_display_base.dxf` | plywood | 423 x 409 mm | 1 bottom plate, 5 LED frames, 1 top plate (2 slots), 1 instrument panel |
+| `sensor_box.dxf` | plywood | 285 x 116 mm | 6 panels of a sealed box (no lens, no opening) for the kit-sensor board |
 
 Ask them: "What thickness is your plywood and acrylic?" Default is 3 mm.
 **Before cutting everything**, test-fit: cut one stand (a mast and a foot) and one base layer (the top plate) first and check the slots are snug. The fit depends on their laser.
 
 ## If the thickness is not 3 mm
 
-Run this in this folder (needs Python with matplotlib), then use the new files:
+Run this in this folder (needs Python with matplotlib; keep all the `.py` files together), then use the new files:
 
     python make_cad.py --ply 5 --acrylic 5
 
@@ -45,10 +46,21 @@ Layers, bottom to top: the solid plate, the 5 frames, the top plate. All the sam
 
 - The gauge servo (SG90) screws or hot-glues into the rectangular cut-out **from behind**. Glue the needle onto the servo horn. The engraved arc is the scale: CALM on the left, MOVING on the right.
 - The 7.2 mm hole is for the rotary encoder shaft (add a knob).
-- The two 5 mm LED holes: left one is labelled PIR, right one is labelled RIPPLE.
+- Five 5 mm LED holes in a row, labelled MOTION, SOUND, SHAKE, NEAR and RIPPLE. A short engraved line separates RIPPLE from the four kit sensors.
+- Each lamp is a 5 mm LED with its own 220 ohm resistor. Wire them to the board pins: 17 = MOTION, 13 = SOUND, 40 = SHAKE, 41 = NEAR, 18 = RIPPLE.
 
 ### Acrylic sign
 
 - The louvre servo (SG90) goes through the rectangular cut-out in the sign (where the air conditioner is drawn). Glue one louvre flap onto its horn. The airflow strokes are engraved below it.
 - Spare needles and flaps are cut from the same acrylic sheet next to the sign (3 each: use the extras as spares or for different looks).
 - Light enters from the bottom edge, so the engraved lines glow.
+
+## Sensor box (sensor_box.dxf)
+
+A closed box, inside size 100 x 60 x 40 mm, for the ESP32-S3 on a mini breadboard. It has no lens and no opening facing the room. The only gap is a small 12 x 7 mm notch for the USB cable at the bottom of one short end wall.
+
+1. Cut the 6 panels. Put each panel with the engraved face up when engraving: the wall with the words RIPPLE / NO CAMERA NO LENS is a long side wall, and that face is the outside.
+2. The 4 walls and the bottom lock together with finger joints. Push them together; glue only if loose. The notch wall is a short end wall.
+3. Put the board inside and feed the USB cable through the notch.
+4. The lid also has fingers. Do not glue the lid: it is a friction fit and lifts off for access.
+5. Test-fit one corner first. If the joints are too tight or loose, change `--kerf` and re-run.
