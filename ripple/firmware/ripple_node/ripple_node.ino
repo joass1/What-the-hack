@@ -15,6 +15,7 @@
 #include <Preferences.h>
 
 #include "detect.h"
+#include "ir_remote.h"
 #include "logbook.h"
 #include "radio.h"
 #if __has_include("room_io.h")
@@ -25,7 +26,7 @@
 #define HAVE_ROOM_IO 0
 #endif
 
-static const char *FW_VERSION = "ripple-0.6";
+static const char *FW_VERSION = "ripple-0.7";
 static const uint8_t LED_PIN = 38;                 // on-board RGB LED (v1.1 board)
 static const uint32_t SERIAL_BAUD = 921600;
 static const uint16_t TX_HZ_BEACON = 100;
@@ -47,6 +48,8 @@ enum LinkKind : uint8_t { LINK_NONE = 0, LINK_PEER = 1, LINK_AMBIENT = 2 };
 static radio::Settings gRadio;
 static bool gRaw = true;
 static bool gLogOn = false;               // keep the minute-by-minute diary in flash
+static bool gIrAuto = true;               // replay learned remote codes when the room changes
+static int8_t gIrLastRoom = -1;           // room on (1) / off (0) last time; -1 not seen yet
 static bool gTxRateAuto = true;
 static detect::Config gConfig;
 
@@ -120,6 +123,7 @@ static void saveSettings() {
   prefs.putUShort("rate", gRadio.txRateHz);
   prefs.putBool("raw", gRaw);
   prefs.putBool("log", gLogOn);
+  prefs.putBool("irauto", gIrAuto);
   prefs.putBool("amb", gRadio.ambient);
   prefs.putUChar("amb4", gRadio.ambientMac4);
   prefs.putUChar("amb5", gRadio.ambientMac5);
@@ -139,6 +143,7 @@ static void loadSettings() {
   gRadio.txRateHz = prefs.getUShort("rate", gRadio.txRateHz);
   gRaw = prefs.getBool("raw", gRaw);
   gLogOn = prefs.getBool("log", false);
+  gIrAuto = prefs.getBool("irauto", true);
   gRadio.ambient = prefs.getBool("amb", false);
   gRadio.ambientMac4 = prefs.getUChar("amb4", 0);
   gRadio.ambientMac5 = prefs.getUChar("amb5", 0);
@@ -554,6 +559,86 @@ static bool ambientCommand(const char *line) {
   return true;
 }
 
+// ---------- real appliances by infrared ----------
+// Any board with the KY-022 receiver (GPIO42) and KY-005 emitter (GPIO47)
+// can learn an appliance remote's OFF and ON buttons and replay them when
+// the room is released or taken back. It only ever sends what it was taught.
+
+static const char *irSlotName(irremote::Slot slot) {
+  return slot == irremote::Slot::Off ? "off" : "on";
+}
+
+static void printIrStatus() {
+  Serial.printf("{\"ev\":\"ir\",\"what\":\"status\",\"auto\":%d,\"off\":%u,\"on\":%u,\"learning\":%d}\n",
+                gIrAuto, irremote::length(irremote::Slot::Off), irremote::length(irremote::Slot::On),
+                irremote::learning());
+}
+
+static void irSend(irremote::Slot slot, const char *why) {
+  const bool ok = irremote::send(slot);
+  Serial.printf("{\"ev\":\"ir\",\"what\":\"%s\",\"slot\":\"%s\",\"why\":\"%s\"}\n",
+                ok ? "sent" : "send_failed", irSlotName(slot), why);
+}
+
+// "ir", "ir learn off|on", "ir send off|on", "ir clear off|on", "ir auto 0|1".
+static bool irCommand(const char *line) {
+  char verb[8] = {}, arg[4] = {};
+  if (strcmp(line, "ir") == 0) { printIrStatus(); return true; }
+  if (sscanf(line, "ir %7s %3s", verb, arg) != 2) return false;
+  if (strcmp(verb, "auto") == 0) { gIrAuto = atoi(arg) != 0; printIrStatus(); return true; }
+  if (strcmp(arg, "off") != 0 && strcmp(arg, "on") != 0) return false;
+  const irremote::Slot slot = strcmp(arg, "off") == 0 ? irremote::Slot::Off : irremote::Slot::On;
+  if (strcmp(verb, "learn") == 0) irremote::startLearn(slot);
+  else if (strcmp(verb, "send") == 0) irSend(slot, "manual");
+  else if (strcmp(verb, "clear") == 0) { irremote::clear(slot); printIrStatus(); }
+  else return false;
+  return true;
+}
+
+static void printIrEvent(irremote::Event event) {
+  const char *what = nullptr;
+  switch (event) {
+    case irremote::Event::LearnStarted: what = "learning"; break;
+    case irremote::Event::Learned: what = "learned"; break;
+    case irremote::Event::LearnTimeout: what = "learn_timeout"; break;
+    default: return;                       // sends are reported by irSend
+  }
+  const irremote::Slot slot = irremote::learnSlot();
+  Serial.printf("{\"ev\":\"ir\",\"what\":\"%s\",\"slot\":\"%s\",\"len\":%u,\"saved\":%d}\n", what,
+                irSlotName(slot), irremote::length(slot), irremote::saved(slot));
+}
+
+// Is the room switched on right now, as far as this board knows? Follows the
+// motion sensor instead of Ripple while the model room is handed to it.
+static bool irRoomOn(bool &known) {
+  radio::Packet sp, rp;
+  uint32_t sensorAge = 0, roomAge = 0;
+  const bool room = radio::latestFrom(radio::ROLE_ROOM, rp, roomAge) && roomAge < PEER_PACKET_FRESH_MS;
+  const bool followPir = room && (rp.flags & radio::FLAG_FOLLOW_PIR);
+  if (gRadio.role == radio::ROLE_SENSOR) {
+    known = gHaveInputs;
+    return followPir ? gState.pirOn : gState.roomOn;
+  }
+  known = radio::latestFrom(radio::ROLE_SENSOR, sp, sensorAge) && sensorAge < PEER_PACKET_FRESH_MS
+          && sp.state != detect::UNKNOWN;
+  return sp.flags & (followPir ? radio::FLAG_PIR_ON : radio::FLAG_ROOM_ON);
+}
+
+// Replay OFF when the room is released and ON when someone comes back.
+// Edge-triggered: the first verdict after power-on is only remembered.
+static void irLoop() {
+  printIrEvent(irremote::poll());
+  bool known = false;
+  const bool on = irRoomOn(known);
+  if (!known || irremote::learning()) return;
+  const int8_t now = on ? 1 : 0;
+  if (gIrLastRoom >= 0 && now != gIrLastRoom && gIrAuto) {
+    const irremote::Slot slot = on ? irremote::Slot::On : irremote::Slot::Off;
+    if (irremote::has(slot)) irSend(slot, on ? "room_on" : "room_off");
+  }
+  gIrLastRoom = now;
+}
+
 // The diary: "log on", "log off", "log dump", "log clear", or "log" for its size.
 static bool logCommand(const char *line) {
   if (strcmp(line, "log on") == 0) { gLogOn = true; logbook::setOn(true); }
@@ -587,11 +672,13 @@ static void handleCommand(char *line) {
     Serial.println("# id | role <beacon|sensor|room> | group <n> | ch <1-13> | rate <0-200> | raw <0|1>");
     Serial.println("# sniff <0|1> | amb <mac hex4|off> | cal | pir <s> | ledger 0 | bpm <n>");
     Serial.println("# set <mf|sf|rel|ms> <value> | clearbase | log [on|off|dump|clear] | save | reboot");
+    Serial.println("# ir | ir learn <off|on> | ir send <off|on> | ir clear <off|on> | ir auto <0|1>");
     return;
   }
   if (strcmp(line, "save") == 0) saveSettings();
   else if (strcmp(line, "reboot") == 0) ESP.restart();
   else if (strncmp(line, "log", 3) == 0) ok = logCommand(line);
+  else if (strncmp(line, "ir", 2) == 0) ok = irCommand(line);
   else if (strcmp(line, "cal") == 0) startCalibration();
   else if (strcmp(line, "clearbase") == 0) { gBaseline = detect::Baseline(); gCal = CAL_NEEDED; gLink.reset(); }
   else if (strncmp(line, "role ", 5) == 0) ok = setRoleByName(line + 5);
@@ -629,6 +716,7 @@ void setup() {
   }
 #endif
   if (gLogOn) logbook::setOn(true);
+  irremote::begin();
   const bool ok = radio::begin(gRadio);
   Serial.printf("{\"ev\":\"radio\",\"ok\":%d}\n", ok);
   printId();
@@ -660,6 +748,7 @@ void loop() {
 #if HAVE_ROOM_IO
   if (gRadio.role == radio::ROLE_ROOM) roomLoop();
 #endif
+  irLoop();
   if (!(HAVE_ROOM_IO && gRadio.role == radio::ROLE_ROOM)) statusLed();
 
   static uint32_t lastStat = 0;
